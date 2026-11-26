@@ -24,11 +24,11 @@ interface FeatureSpec {
 export const TECHNICAL_SPECS: FeatureSpec[] = [
   {
     category: '鍵保管庫',
-    name: '暗号化鍵保管庫',
-    library: '@zip.js/zip.js (ZIP一括出力時のみ) / ブラウザ標準 Web Crypto API (PBKDF2+AES-GCM)',
+    name: '暗号化鍵保管庫 / パスキーロック',
+    library: '@zip.js/zip.js (ZIP一括出力時のみ) / ブラウザ標準 WebAuthn API + Web Crypto API (PBKDF2 / HKDF / AES-GCM)',
     hasNetwork: false,
     networkDetails: '通信なし (ブラウザ内ローカル処理)',
-    description: '鍵の暗号化保管、.encvault 暗号化バックアップ、ZIPアーカイブ生成、JSON入出力。',
+    description: '鍵・2FAデータのAES-256-GCM暗号化保管、WebAuthnパスキー/マスターパスワードによる保管庫ロック、.encvault/.zip/.json入出力。',
   },
   {
     category: '暗号化ツール',
@@ -136,11 +136,11 @@ export const TECHNICAL_SPECS: FeatureSpec[] = [
   },
   {
     category: '認証・分散',
-    name: '2要素認証 (TOTP) / Shamir 秘密分散',
-    library: 'qrcode (QR描画時のみ) / Web Crypto API',
+    name: '2要素認証 (TOTP / HOTP) / QRスキャン / Shamir 秘密分散',
+    library: 'jsqr (QR読取) / qrcode (QR出力) / ブラウザ標準 MediaDevices + Web Crypto API',
     hasNetwork: false,
     networkDetails: '通信なし (ブラウザ内ローカル処理)',
-    description: 'ワンタイムパスワード生成および多項式補間秘密分散。',
+    description: 'ワンタイムパスワード生成、カメラ・画像からのotpauth QRコード解析、保管庫統合保護、および多項式補間秘密分散。',
   },
   {
     category: 'ファイル処理',

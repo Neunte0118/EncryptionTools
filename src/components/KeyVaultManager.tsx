@@ -28,22 +28,25 @@ import {
   X,
   CheckCircle2,
   ShieldCheck,
-  ShieldAlert,
-  AlertTriangle,
   Clock,
-  Sparkles,
   ChevronDown,
   ChevronUp,
+  Lock,
+  Fingerprint,
 } from 'lucide-react';
 import { VaultExportModal } from './VaultExportModal';
 import { VaultImportModal } from './VaultImportModal';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
+import { VaultLockMeta } from '../utils/vaultLock';
 
 interface Props {
   vault: KeyVaultFile;
   onVaultChange: (updated: KeyVaultFile) => void;
   onSelectKeyForAction?: (action: 'sign' | 'verify' | 'encrypt' | 'decrypt', key: KeyVaultItem) => void;
   onNavigateToKeyGenerator?: () => void;
+  lockMeta?: VaultLockMeta | null;
+  onOpenLockSettings?: () => void;
+  onLockNow?: () => void;
 }
 
 export const KeyVaultManager: React.FC<Props> = ({
@@ -51,6 +54,9 @@ export const KeyVaultManager: React.FC<Props> = ({
   onVaultChange,
   onSelectKeyForAction,
   onNavigateToKeyGenerator,
+  lockMeta,
+  onOpenLockSettings,
+  onLockNow,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
@@ -230,6 +236,11 @@ export const KeyVaultManager: React.FC<Props> = ({
             <span className="text-xs bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">
               {vault.keys.length} 鍵登録済み
             </span>
+            {(vault.totpAccounts?.length ?? 0) > 0 && (
+              <span className="text-xs bg-indigo-950/70 text-indigo-300 border border-indigo-800/60 px-2 py-0.5 rounded font-mono">
+                2FA {vault.totpAccounts?.length} 件統合
+              </span>
+            )}
             {vault.keys.length > 0 && (
               <button
                 onClick={() => setIsAuditOpen((prev) => !prev)}
@@ -259,6 +270,33 @@ export const KeyVaultManager: React.FC<Props> = ({
             >
               <Key className="w-3.5 h-3.5 shrink-0" />
               <span>新しい鍵を作成</span>
+            </button>
+          )}
+
+          {/* Lock Settings / Lock Now */}
+          {onOpenLockSettings && (
+            <button
+              onClick={onOpenLockSettings}
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs border rounded-md transition-colors ${
+                lockMeta?.enabled
+                  ? 'bg-emerald-950/50 hover:bg-emerald-900/50 text-emerald-300 border-emerald-800'
+                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+              }`}
+              title="保管庫ロック・WebAuthnパスキー設定"
+            >
+              <Fingerprint className="w-3.5 h-3.5 shrink-0" />
+              <span>{lockMeta?.enabled ? 'ロック設定中' : 'パスキーロック'}</span>
+            </button>
+          )}
+
+          {lockMeta?.enabled && onLockNow && (
+            <button
+              onClick={onLockNow}
+              className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-amber-600 hover:bg-amber-500 text-slate-950 font-semibold rounded-md transition-colors"
+              title="保管庫を今すぐロック"
+            >
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>ロック</span>
             </button>
           )}
 

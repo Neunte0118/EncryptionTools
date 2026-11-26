@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { KeyVaultFile, KeyVaultItem } from '../types/crypto';
+import { KeyVaultFile, KeyVaultItem, Stored2FAAccount } from '../types/crypto';
 import {
   inspectImportFile,
   decryptImportFile,
@@ -49,8 +49,9 @@ export const VaultImportModal: React.FC<Props> = ({
   const [isDecrypting, setIsDecrypting] = useState(false);
   const [decryptError, setDecryptError] = useState('');
 
-  // Loaded candidate keys
+  // Loaded candidate keys & 2FA accounts
   const [candidateKeys, setCandidateKeys] = useState<KeyVaultItem[]>([]);
+  const [candidateTotpAccounts, setCandidateTotpAccounts] = useState<Stored2FAAccount[]>([]);
   const [selectedKeyIds, setSelectedKeyIds] = useState<string[]>([]);
   const [importMode, setImportMode] = useState<'merge' | 'overwrite'>('merge');
 
@@ -70,6 +71,7 @@ export const VaultImportModal: React.FC<Props> = ({
     setPassword('');
     setDecryptError('');
     setCandidateKeys([]);
+    setCandidateTotpAccounts([]);
     setSelectedKeyIds([]);
     setErrorMessage('');
     setSuccessStats(null);
@@ -89,6 +91,7 @@ export const VaultImportModal: React.FC<Props> = ({
       } else if (!res.isEncrypted && res.candidateKeys) {
         setCandidateKeys(res.candidateKeys);
         setSelectedKeyIds(res.candidateKeys.map((k) => k.id));
+        setCandidateTotpAccounts(res.previewVault?.totpAccounts || []);
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'ファイル解析エラー');
@@ -110,6 +113,7 @@ export const VaultImportModal: React.FC<Props> = ({
       const decryptedVault = await decryptImportFile(selectedFile, password);
       setCandidateKeys(decryptedVault.keys);
       setSelectedKeyIds(decryptedVault.keys.map((k) => k.id));
+      setCandidateTotpAccounts(decryptedVault.totpAccounts || []);
     } catch (err: any) {
       setDecryptError(err.message || '復号に失敗しました');
     } finally {
@@ -143,13 +147,13 @@ export const VaultImportModal: React.FC<Props> = ({
 
   const handleExecuteImport = () => {
     setErrorMessage('');
-    if (selectedKeyIds.length === 0) {
-      setErrorMessage('取り込む鍵を1つ以上選択してください');
+    if (selectedKeyIds.length === 0 && candidateTotpAccounts.length === 0) {
+      setErrorMessage('取り込む鍵または2FAアカウントを1つ以上選択してください');
       return;
     }
 
     const keysToImport = candidateKeys.filter((k) => selectedKeyIds.includes(k.id));
-    const result = mergeVaultKeys(vault, keysToImport, importMode);
+    const result = mergeVaultKeys(vault, keysToImport, importMode, candidateTotpAccounts);
 
     setSuccessStats({
       added: result.addedCount,
@@ -267,7 +271,7 @@ export const VaultImportModal: React.FC<Props> = ({
             </div>
 
             {/* If Encrypted: Prompt for Password */}
-            {inspected?.isEncrypted && candidateKeys.length === 0 && (
+            {inspected?.isEncrypted && candidateKeys.length === 0 && candidateTotpAccounts.length === 0 && (
               <div className="p-4 bg-indigo-950/40 border border-indigo-900/70 rounded-xl space-y-3">
                 <div className="flex items-center gap-2 text-indigo-300 font-semibold">
                   <Lock className="w-4 h-4 text-indigo-400" />
@@ -329,7 +333,7 @@ export const VaultImportModal: React.FC<Props> = ({
             )}
 
             {/* If Keys Available: Preview & Conflict Mode Selector */}
-            {candidateKeys.length > 0 && (
+            {(candidateKeys.length > 0 || candidateTotpAccounts.length > 0) && (
               <div className="space-y-4">
                 {/* Mode Selector */}
                 <div className="space-y-1.5">
@@ -451,6 +455,11 @@ export const VaultImportModal: React.FC<Props> = ({
                 <div className="flex items-center justify-between pt-2 border-t border-slate-800">
                   <div className="text-[11px] text-slate-400">
                     選択中: <span className="font-bold text-slate-200">{selectedKeyIds.length}</span> 件
+                    {candidateTotpAccounts.length > 0 && (
+                      <span className="ml-2 text-indigo-300">
+                        + 2FA {candidateTotpAccounts.length} 件
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -464,11 +473,11 @@ export const VaultImportModal: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={handleExecuteImport}
-                      disabled={selectedKeyIds.length === 0}
+                      disabled={selectedKeyIds.length === 0 && candidateTotpAccounts.length === 0}
                       className="px-4 py-2 bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-semibold rounded-lg text-xs flex items-center gap-1.5 transition-colors shadow-md"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{selectedKeyIds.length} 件の鍵をインポート</span>
+                      <span>インポート実行</span>
                     </button>
                   </div>
                 </div>

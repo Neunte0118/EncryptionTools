@@ -93,8 +93,8 @@ export const VaultExportModal: React.FC<Props> = ({
       setErrorMessage('確認用パスワードが一致しません');
       return;
     }
-    if (selectedKeyIds.length === 0) {
-      setErrorMessage('エクスポートする鍵を1つ以上選択してください');
+    if (selectedKeyIds.length === 0 && (vault.totpAccounts?.length ?? 0) === 0) {
+      setErrorMessage('エクスポートする鍵または2FAアカウントがありません');
       return;
     }
 
@@ -129,8 +129,8 @@ export const VaultExportModal: React.FC<Props> = ({
 
   const handleExportJson = () => {
     setErrorMessage('');
-    if (selectedKeyIds.length === 0) {
-      setErrorMessage('エクスポートする鍵を1つ以上選択してください');
+    if (selectedKeyIds.length === 0 && (vault.totpAccounts?.length ?? 0) === 0) {
+      setErrorMessage('エクスポートする鍵または2FAアカウントがありません');
       return;
     }
 
@@ -161,8 +161,8 @@ export const VaultExportModal: React.FC<Props> = ({
 
   const handleExportZip = async () => {
     setErrorMessage('');
-    if (selectedKeyIds.length === 0) {
-      setErrorMessage('エクスポートする鍵を1つ以上選択してください');
+    if (selectedKeyIds.length === 0 && (vault.totpAccounts?.length ?? 0) === 0) {
+      setErrorMessage('エクスポートする鍵または2FAアカウントがありません');
       return;
     }
 

@@ -51,10 +51,26 @@ export interface KeyVaultItem {
   updatedAt: string;
 }
 
+export type TotpAlgorithm = 'SHA-1' | 'SHA-256' | 'SHA-512';
+
+export interface Stored2FAAccount {
+  id: string;
+  label: string;
+  issuer?: string;
+  secret: string;
+  type: 'totp' | 'hotp';
+  algorithm: TotpAlgorithm;
+  digits: number;
+  period: number;
+  counter: number;
+  createdAt: string;
+}
+
 export interface KeyVaultFile {
   format: 'local-crypto-vault-v1';
   version: 1;
   vaultName: string;
   exportedAt: string;
   keys: KeyVaultItem[];
+  totpAccounts?: Stored2FAAccount[];
 }

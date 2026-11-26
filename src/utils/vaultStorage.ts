@@ -1,13 +1,11 @@
-import { KeyVaultFile, KeyVaultItem } from '../types/crypto';
+import { KeyVaultFile, KeyVaultItem, Stored2FAAccount } from '../types/crypto';
 import {
   encryptFileAesPassword,
   decryptFileAesPassword,
   isEncryptedFile,
-  base64ToBuffer,
-  bufferToBase64,
-  bufferToString,
 } from './cryptoUtils';
 import { createEncryptedZip, extractEncryptedZip } from './zipUtils';
+import { isVaultLockEnabled } from './vaultLock';
 
 const VAULT_STORAGE_KEY = 'local_crypto_vault_data';
 
@@ -29,16 +27,23 @@ export function createEmptyVault(name = 'ローカル暗号鍵管理ファイル
     vaultName: name,
     exportedAt: new Date().toISOString(),
     keys: [],
+    totpAccounts: [],
   };
 }
 
 export function loadVaultFromLocalStorage(): KeyVaultFile {
+  if (isVaultLockEnabled()) {
+    return createEmptyVault();
+  }
   try {
     const raw = localStorage.getItem(VAULT_STORAGE_KEY);
     if (!raw) return createEmptyVault();
     const parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.keys)) {
-      return parsed as KeyVaultFile;
+      return {
+        ...parsed,
+        totpAccounts: Array.isArray(parsed.totpAccounts) ? parsed.totpAccounts : [],
+      } as KeyVaultFile;
     }
   } catch (e) {
     console.error('Failed to parse vault from localStorage', e);
@@ -47,6 +52,14 @@ export function loadVaultFromLocalStorage(): KeyVaultFile {
 }
 
 export function saveVaultToLocalStorage(vault: KeyVaultFile): void {
+  if (isVaultLockEnabled()) {
+    try {
+      localStorage.removeItem(VAULT_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    return;
+  }
   try {
     localStorage.setItem(VAULT_STORAGE_KEY, JSON.stringify(vault, null, 2));
   } catch (e) {
@@ -88,6 +101,7 @@ export function parseVaultFile(jsonString: string): KeyVaultFile {
       vaultName: parsed.vaultName || '読み込んだ鍵ファイル',
       exportedAt: parsed.exportedAt || new Date().toISOString(),
       keys: parsed.keys.map((k: any) => normalizeKeyItem(k)),
+      totpAccounts: Array.isArray(parsed.totpAccounts) ? parsed.totpAccounts : [],
     };
   }
 
@@ -98,6 +112,7 @@ export function parseVaultFile(jsonString: string): KeyVaultFile {
       vaultName: 'インポートした鍵リスト',
       exportedAt: new Date().toISOString(),
       keys: parsed.map((k: any) => normalizeKeyItem(k)),
+      totpAccounts: [],
     };
   }
 
@@ -179,6 +194,7 @@ export async function exportEncryptedVault(
     vaultName: vault.vaultName || '暗号化鍵保管庫',
     exportedAt: new Date().toISOString(),
     keys: keysToExport,
+    totpAccounts: vault.totpAccounts || [],
   };
 
   const jsonStr = JSON.stringify(exportPayload, null, 2);
@@ -222,6 +238,7 @@ export function exportJsonVault(
     ...vault,
     exportedAt: new Date().toISOString(),
     keys: keysToExport,
+    totpAccounts: options?.excludePrivateKeys ? [] : (vault.totpAccounts || []),
   };
 
   const jsonString = JSON.stringify(exportPayload, null, 2);
@@ -288,6 +305,14 @@ export async function exportVaultAsZip(
     );
   });
 
+  if (vault.totpAccounts && vault.totpAccounts.length > 0) {
+    files.push(
+      new File([JSON.stringify(vault.totpAccounts, null, 2)], '2fa/accounts.json', {
+        type: 'application/json',
+      })
+    );
+  }
+
   // Include global vault manifest
   const manifest = JSON.stringify(
     {
@@ -295,6 +320,7 @@ export async function exportVaultAsZip(
       vaultName: vault.vaultName,
       exportedAt: new Date().toISOString(),
       keyCount: keysToExport.length,
+      totpCount: vault.totpAccounts?.length || 0,
       keys: keysToExport.map((k) => ({
         id: k.id,
         title: k.title,
@@ -485,23 +511,30 @@ export async function decryptImportFile(file: File, password: string): Promise<K
         try {
           const m = JSON.parse(manifestText);
           if (m.keys && Array.isArray(m.keys)) {
-            // Check meta json files
+            // Check meta json files & 2fa accounts
             const keys: KeyVaultItem[] = [];
+            let totpAccounts: Stored2FAAccount[] = [];
             for (const item of extracted) {
               if (item.filename.endsWith('_meta.json')) {
                 try {
                   const meta = JSON.parse(await item.data.text());
                   keys.push(normalizeKeyItem(meta));
                 } catch {}
+              } else if (item.filename === '2fa/accounts.json' || item.filename.endsWith('/2fa/accounts.json')) {
+                try {
+                  const accs = JSON.parse(await item.data.text());
+                  if (Array.isArray(accs)) totpAccounts = accs;
+                } catch {}
               }
             }
-            if (keys.length > 0) {
+            if (keys.length > 0 || totpAccounts.length > 0) {
               return {
                 format: 'local-crypto-vault-v1',
                 version: 1,
                 vaultName: m.vaultName || file.name,
                 exportedAt: m.exportedAt || new Date().toISOString(),
                 keys,
+                totpAccounts,
               };
             }
           }
@@ -549,24 +582,48 @@ export async function decryptImportFile(file: File, password: string): Promise<K
 }
 
 /**
- * Merge or Overwrite keys into the current vault
+ * Merge or Overwrite keys and 2FA accounts into the current vault
  */
 export function mergeVaultKeys(
   currentVault: KeyVaultFile,
   incomingKeys: KeyVaultItem[],
-  mode: 'merge' | 'overwrite'
-): { updatedVault: KeyVaultFile; addedCount: number; duplicateCount: number } {
+  mode: 'merge' | 'overwrite',
+  incomingTotpAccounts: Stored2FAAccount[] = []
+): { updatedVault: KeyVaultFile; addedCount: number; duplicateCount: number; totpAddedCount: number } {
+  const existingTotp = currentVault.totpAccounts || [];
+
+  const mergeTotp = (): { nextTotp: Stored2FAAccount[]; totpAddedCount: number } => {
+    if (mode === 'overwrite') {
+      return {
+        nextTotp: incomingTotpAccounts.length > 0 ? incomingTotpAccounts : existingTotp,
+        totpAddedCount: incomingTotpAccounts.length,
+      };
+    }
+    const existingSecrets = new Set(existingTotp.map((a) => `${a.secret}:${a.label}`));
+    const freshTotp = incomingTotpAccounts.filter(
+      (a) => a.secret && !existingSecrets.has(`${a.secret}:${a.label}`)
+    );
+    return {
+      nextTotp: [...freshTotp, ...existingTotp],
+      totpAddedCount: freshTotp.length,
+    };
+  };
+
+  const { nextTotp, totpAddedCount } = mergeTotp();
+
   if (mode === 'overwrite') {
     const updatedVault: KeyVaultFile = {
       ...currentVault,
       exportedAt: new Date().toISOString(),
       keys: incomingKeys.map((k) => normalizeKeyItem(k)),
+      totpAccounts: nextTotp,
     };
     saveVaultToLocalStorage(updatedVault);
     return {
       updatedVault,
       addedCount: incomingKeys.length,
       duplicateCount: 0,
+      totpAddedCount,
     };
   }
 
@@ -608,6 +665,7 @@ export function mergeVaultKeys(
     ...currentVault,
     exportedAt: new Date().toISOString(),
     keys: [...keysToAdd, ...currentVault.keys],
+    totpAccounts: nextTotp,
   };
 
   saveVaultToLocalStorage(updatedVault);
@@ -616,5 +674,6 @@ export function mergeVaultKeys(
     updatedVault,
     addedCount: keysToAdd.length,
     duplicateCount,
+    totpAddedCount,
   };
 }

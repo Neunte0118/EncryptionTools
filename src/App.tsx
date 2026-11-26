@@ -1,7 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { KeyVaultFile, KeyVaultItem } from './types/crypto';
-import { loadVaultFromLocalStorage, saveVaultToLocalStorage } from './utils/vaultStorage';
+import {
+  createEmptyVault,
+  loadVaultFromLocalStorage,
+  saveVaultToLocalStorage,
+} from './utils/vaultStorage';
+import {
+  VaultLockMeta,
+  getVaultLockMeta,
+  saveEncryptedVaultPayload,
+} from './utils/vaultLock';
 import { KeyVaultManager } from './components/KeyVaultManager';
+import { VaultLockScreen } from './components/VaultLockScreen';
+import { VaultLockSettingsModal } from './components/VaultLockSettingsModal';
 import { SignatureTool } from './components/SignatureTool';
 import { HashTool } from './components/HashTool';
 import { AesTool } from './components/AesTool';
@@ -114,10 +125,17 @@ export const CATEGORIES: { id: Category; label: string }[] = [
 ];
 
 export default function App() {
+  const [lockMeta, setLockMeta] = useState<VaultLockMeta | null>(() => getVaultLockMeta());
+  const [activeVek, setActiveVek] = useState<CryptoKey | null>(null);
+  const [isLocked, setIsLocked] = useState<boolean>(() => !!getVaultLockMeta()?.enabled);
+  const [isLockSettingsOpen, setIsLockSettingsOpen] = useState(false);
+
   const [activeTab, setActiveTab] = useState<Tab>('vault');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
-  const [vault, setVault] = useState<KeyVaultFile>(() => loadVaultFromLocalStorage());
+  const [vault, setVault] = useState<KeyVaultFile>(() =>
+    getVaultLockMeta()?.enabled ? createEmptyVault() : loadVaultFromLocalStorage()
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [globalDroppedFiles, setGlobalDroppedFiles] = useState<File[]>([]);
 
@@ -176,9 +194,63 @@ export default function App() {
     };
   }, [isMobileMenuOpen]);
 
-  const handleVaultChange = (updated: KeyVaultFile) => {
-    setVault(updated);
-    saveVaultToLocalStorage(updated);
+  const handleLockNow = useCallback(() => {
+    if (!lockMeta?.enabled) return;
+    setActiveVek(null);
+    setVault(createEmptyVault());
+    setIsLocked(true);
+    setIsLockSettingsOpen(false);
+  }, [lockMeta?.enabled]);
+
+  useEffect(() => {
+    if (!lockMeta?.enabled || isLocked || !lockMeta.autoLockMinutes || lockMeta.autoLockMinutes <= 0) {
+      return;
+    }
+    const timeoutMs = lockMeta.autoLockMinutes * 60 * 1000;
+    let timerId = window.setTimeout(handleLockNow, timeoutMs);
+
+    const resetTimer = () => {
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(handleLockNow, timeoutMs);
+    };
+
+    window.addEventListener('pointerdown', resetTimer, { passive: true });
+    window.addEventListener('keydown', resetTimer, { passive: true });
+    window.addEventListener('touchstart', resetTimer, { passive: true });
+
+    return () => {
+      window.clearTimeout(timerId);
+      window.removeEventListener('pointerdown', resetTimer);
+      window.removeEventListener('keydown', resetTimer);
+      window.removeEventListener('touchstart', resetTimer);
+    };
+  }, [lockMeta?.enabled, lockMeta?.autoLockMinutes, isLocked, handleLockNow]);
+
+  const handleVaultChange = useCallback(
+    (updated: KeyVaultFile) => {
+      setVault(updated);
+      if (lockMeta?.enabled && activeVek) {
+        saveEncryptedVaultPayload(updated, activeVek).catch((err) =>
+          console.error('Failed to persist encrypted vault payload:', err)
+        );
+      } else if (!lockMeta?.enabled) {
+        saveVaultToLocalStorage(updated);
+      }
+    },
+    [lockMeta?.enabled, activeVek]
+  );
+
+  const handleUnlocked = (vek: CryptoKey, unlockedVault: KeyVaultFile) => {
+    setActiveVek(vek);
+    setVault(unlockedVault);
+    setIsLocked(false);
+  };
+
+  const handleWiped = () => {
+    setLockMeta(null);
+    setActiveVek(null);
+    setVault(createEmptyVault());
+    setIsLocked(false);
   };
 
   const handleSelectTab = (tab: Tab) => {
@@ -306,6 +378,16 @@ export default function App() {
     );
   };
 
+  if (isLocked && lockMeta?.enabled) {
+    return (
+      <VaultLockScreen
+        meta={lockMeta}
+        onUnlocked={handleUnlocked}
+        onWiped={handleWiped}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
       {/* Minimal Top Header */}
@@ -356,6 +438,25 @@ export default function App() {
                 <span className="hidden sm:inline">ライブラリ・通信仕様</span>
               </button>
               <PWAInstallButton variant="header" />
+              {lockMeta?.enabled ? (
+                <button
+                  onClick={handleLockNow}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-amber-600/90 hover:bg-amber-500 text-slate-950 font-semibold transition-colors"
+                  title="保管庫を今すぐロック"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">ロック</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => setIsLockSettingsOpen(true)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
+                  title="保管庫パスキーロックを設定"
+                >
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="hidden sm:inline">パスキーロック</span>
+                </button>
+              )}
               <button
                 onClick={() => handleSelectTab('vault')}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
@@ -407,10 +508,19 @@ export default function App() {
               onVaultChange={handleVaultChange}
               onSelectKeyForAction={handleSelectKeyForAction}
               onNavigateToKeyGenerator={() => handleSelectTab('generator')}
+              lockMeta={lockMeta}
+              onOpenLockSettings={() => setIsLockSettingsOpen(true)}
+              onLockNow={handleLockNow}
             />
           )}
 
-          {activeTab === 'two-factor' && <TwoFactorAuthTool />}
+          {activeTab === 'two-factor' && (
+            <TwoFactorAuthTool
+              vault={vault}
+              onVaultChange={handleVaultChange}
+              isVaultLockedEnabled={!!lockMeta?.enabled}
+            />
+          )}
           {activeTab === 'generator' && (
             <KeyGeneratorTool
               vault={vault}
@@ -607,6 +717,26 @@ export default function App() {
       <TechnicalSpecsModal
         isOpen={isSpecsModalOpen}
         onClose={() => setIsSpecsModalOpen(false)}
+      />
+
+      {/* Vault Lock & Passkey Settings Modal */}
+      <VaultLockSettingsModal
+        isOpen={isLockSettingsOpen}
+        onClose={() => setIsLockSettingsOpen(false)}
+        vault={vault}
+        lockMeta={lockMeta}
+        activeVek={activeVek}
+        onLockEnabled={(vek, meta) => {
+          setActiveVek(vek);
+          setLockMeta(meta);
+        }}
+        onMetaUpdated={(meta) => {
+          setLockMeta(meta);
+          if (!meta) {
+            setActiveVek(null);
+          }
+        }}
+        onLockNow={handleLockNow}
       />
     </div>
   );

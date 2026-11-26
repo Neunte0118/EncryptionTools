@@ -27,11 +27,9 @@ import {
   ArrowRight,
   ShieldCheck,
   FileSignature,
-  FileText,
   KeyRound,
   Eye,
   EyeOff,
-  RefreshCw,
 } from 'lucide-react';
 
 export type SignatureAlgorithmType =
@@ -275,7 +273,7 @@ export const SignatureTool: React.FC<Props> = ({
         <div className="flex items-center gap-2.5">
           <FileSignature className="w-5 h-5 text-indigo-400" />
           <div>
-            <h2 className="text-base font-bold text-slate-100">電子署名 (全規格網羅)</h2>
+            <h2 className="text-base font-bold text-slate-100">電子署名</h2>
             <p className="text-[11px] text-slate-400">
               Ed25519 (RFC 8032), secp256k1 (Bitcoin/Ethereum), RSA-PSS, RSASSA-PKCS1, ECDSA (NIST)
             </p>
@@ -335,7 +333,7 @@ export const SignatureTool: React.FC<Props> = ({
               </optgroup>
               <optgroup label="RSA 署名規格 (PKCS #1)">
                 <option value="rsa-pss">RSA-PSS (RFC 8017 / 確率的署名)</option>
-                <option value="rsa-pkcs1">RSASSA-PKCS1-v1_5 (レガシー確定署名)</option>
+                <option value="rsa-pkcs1">RSASSA-PKCS1-v1_5 (レガシー)</option>
               </optgroup>
             </select>
           </div>
@@ -420,7 +418,7 @@ export const SignatureTool: React.FC<Props> = ({
                       className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-semibold"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
-                      <span>「暗号鍵生成」で鍵を生成</span>
+                      <span>新しく鍵を生成</span>
                     </button>
                   )}
                   <FileLoaderButton
@@ -450,7 +448,7 @@ export const SignatureTool: React.FC<Props> = ({
                 }}
                 placeholder={
                   algType === 'ed25519' || algType === 'secp256k1'
-                    ? '32バイト秘密鍵 (Hex または Base64 / 即時生成も可能)'
+                    ? '32バイト秘密鍵 (Hex または Base64)'
                     : '-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----'
                 }
                 className={`w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs font-mono text-amber-200 focus:outline-none focus:border-indigo-500 ${
@@ -627,7 +625,7 @@ export const SignatureTool: React.FC<Props> = ({
 
                 <div>
                   <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-                    <span className="font-semibold text-slate-300">署名 Hex (16進数)</span>
+                    <span className="font-semibold text-slate-300">署名 Hex</span>
                     <button
                       type="button"
                       onClick={() => handleCopy(generatedSigHex, 'sig-hex')}
@@ -709,12 +707,12 @@ export const SignatureTool: React.FC<Props> = ({
               {verificationResult ? (
                 <>
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                  <span>署名は有効です ({algType} での暗号学的正当性を確認しました)</span>
+                  <span>署名は有効です ({algType})</span>
                 </>
               ) : (
                 <>
                   <XCircle className="w-5 h-5 text-rose-400 shrink-0" />
-                  <span>署名は無効です (データが改ざんされているか、公開鍵または署名が異なります)</span>
+                  <span>署名は無効です (データ改ざん、または鍵・署名の不一致)</span>
                 </>
               )}
             </div>

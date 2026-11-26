@@ -20,8 +20,6 @@ import {
   RefreshCw,
   FolderArchive,
   FileCheck,
-  ShieldCheck,
-  Plus,
 } from 'lucide-react';
 
 export const EncryptedZipTool: React.FC = () => {
@@ -153,14 +151,14 @@ export const EncryptedZipTool: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-slate-100">
-                パスワード付き暗号化 ZIP アーカイバー
+                ZIP アーカイバー
               </h2>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/80 border border-emerald-800/80 text-emerald-300">
-                AES-256 / ZipCrypto 互換
+                標準 / AES-256 / ZipCrypto
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Windows、Mac、7-Zip、Linux でそのままダブルクリックしてパスワード入力で開ける標準規格の暗号化ZIPを完全ローカルで作成・解凍します。
+              標準 ZIP・パスワード暗号化 ZIP の作成と解凍をローカルで実行します。
             </p>
           </div>
         </div>
@@ -178,7 +176,7 @@ export const EncryptedZipTool: React.FC = () => {
           }`}
         >
           <Lock className="w-4 h-4" />
-          <span>暗号化 ZIP を作成</span>
+          <span>ZIP を作成</span>
         </button>
 
         <button
@@ -191,7 +189,7 @@ export const EncryptedZipTool: React.FC = () => {
           }`}
         >
           <Unlock className="w-4 h-4" />
-          <span>暗号化 ZIP を解凍</span>
+          <span>ZIP を解凍</span>
         </button>
       </div>
 
@@ -285,8 +283,8 @@ export const EncryptedZipTool: React.FC = () => {
                       className="text-indigo-600 focus:ring-0"
                     />
                     <div>
-                      <span className="font-semibold block text-xs">暗号化なし (標準ZIP)</span>
-                      <span className="text-[10px] text-slate-500 block">パスワード不要・即時展開可能</span>
+                      <span className="font-semibold block text-xs">暗号化なし</span>
+                      <span className="text-[10px] text-slate-500 block">パスワード不要・標準 Deflate</span>
                     </div>
                   </label>
 
@@ -305,25 +303,25 @@ export const EncryptedZipTool: React.FC = () => {
                       className="text-indigo-600 focus:ring-0"
                     />
                     <div>
-                      <span className="font-semibold block text-xs">パスワード暗号化 (保護ZIP)</span>
-                      <span className="text-[10px] text-slate-500 block">AES-256 / ZipCrypto 暗号化</span>
+                      <span className="font-semibold block text-xs">パスワード暗号化</span>
+                      <span className="text-[10px] text-slate-500 block">AES-256 / ZipCrypto</span>
                     </div>
                   </label>
                 </div>
               </div>
 
               {/* Password (if encrypted) */}
-              {enableEncryption ? (
+              {enableEncryption && (
                 <div>
                   <label className="block text-slate-300 font-semibold mb-1">
-                    ZIP 解凍用パスワード (必須)
+                    ZIP 解凍用パスワード
                   </label>
                   <div className="relative">
                     <input
                       type={showZipPassword ? 'text' : 'password'}
                       value={zipPassword}
                       onChange={(e) => setZipPassword(e.target.value)}
-                      placeholder="暗号化保護用のパスワードを入力してください"
+                      placeholder="暗号化用のパスワードを入力"
                       required={enableEncryption}
                       className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 font-mono text-xs pr-10 focus:outline-none focus:border-indigo-500"
                     />
@@ -335,10 +333,6 @@ export const EncryptedZipTool: React.FC = () => {
                       {showZipPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
-                </div>
-              ) : (
-                <div className="p-3 bg-slate-950/70 border border-slate-800/80 rounded-lg text-slate-400 text-[11px] leading-relaxed">
-                  暗号化を行わない標準のZIP形式で圧縮します。Windows・Mac・LinuxなどすべてのOSの標準機能でそのまま解凍できます。
                 </div>
               )}
 
@@ -352,15 +346,15 @@ export const EncryptedZipTool: React.FC = () => {
                       onChange={(e) => setEncStrength(e.target.value as any)}
                       className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500"
                     >
-                      <option value="aes-256">AES-256 (強力・推奨)</option>
-                      <option value="zipcrypto">ZipCrypto (従来OS互換用)</option>
+                      <option value="aes-256">AES-256 (推奨)</option>
+                      <option value="zipcrypto">ZipCrypto (従来互換)</option>
                     </select>
                   </div>
                 ) : (
                   <div>
                     <label className="block text-slate-400 mb-1">圧縮形式</label>
                     <div className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-400 text-xs">
-                      標準 ZIP (Deflate 圧縮)
+                      Deflate
                     </div>
                   </div>
                 )}
@@ -401,7 +395,7 @@ export const EncryptedZipTool: React.FC = () => {
                 ) : (
                   <>
                     <FolderArchive className="w-4 h-4" />
-                    <span>標準 ZIP を生成 (暗号化なし)</span>
+                    <span>ZIP を生成</span>
                   </>
                 )}
               </button>
@@ -423,7 +417,7 @@ export const EncryptedZipTool: React.FC = () => {
                       <span>
                         {enableEncryption
                           ? '暗号化 ZIP の生成が完了しました'
-                          : '標準 ZIP (非暗号化) の生成が完了しました'}
+                          : 'ZIP の生成が完了しました'}
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-300 space-y-1">
@@ -438,7 +432,7 @@ export const EncryptedZipTool: React.FC = () => {
                           ? encStrength === 'aes-256'
                             ? 'AES-256 暗号化'
                             : 'ZipCrypto 暗号化'
-                          : '暗号化なし (標準 Deflate)'}
+                          : 'Deflate (非暗号化)'}
                       </div>
                     </div>
                   </div>
@@ -450,7 +444,7 @@ export const EncryptedZipTool: React.FC = () => {
                   >
                     <Download className="w-4 h-4" />
                     <span>
-                      {enableEncryption ? '暗号化 ZIP をダウンロード' : '標準 ZIP をダウンロード'}
+                      {enableEncryption ? '暗号化 ZIP をダウンロード' : 'ZIP をダウンロード'}
                     </span>
                   </button>
                 </div>
@@ -460,11 +454,6 @@ export const EncryptedZipTool: React.FC = () => {
                   <div className="text-xs">左のパネルでファイルを選び、ZIPを生成してください</div>
                 </div>
               )}
-            </div>
-
-            <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px] text-slate-400 space-y-1">
-              <div className="font-semibold text-slate-300">💡 受取人側の解凍方法:</div>
-              <p>Windows 11標準のエクスプローラー、macOS、7-Zip、WinRAR等でそのままパスワード入力で解凍可能です。</p>
             </div>
           </div>
         </div>
@@ -476,7 +465,7 @@ export const EncryptedZipTool: React.FC = () => {
           <div className="lg:col-span-6 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
             <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2 border-b border-slate-800 pb-3">
               <Unlock className="w-4 h-4 text-indigo-400" />
-              <span>暗号化 ZIP の解凍</span>
+              <span>ZIP の解凍</span>
             </h3>
 
             <form onSubmit={handleExtractZip} className="space-y-4 text-xs">
@@ -514,7 +503,7 @@ export const EncryptedZipTool: React.FC = () => {
 
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  解凍パスワード (パスワードなしの場合は空欄可)
+                  解凍パスワード (任意)
                 </label>
                 <div className="relative">
                   <input
@@ -553,7 +542,7 @@ export const EncryptedZipTool: React.FC = () => {
                 ) : (
                   <>
                     <Unlock className="w-4 h-4" />
-                    <span>ZIP を解凍して中身を展開</span>
+                    <span>ZIP を解凍</span>
                   </>
                 )}
               </button>

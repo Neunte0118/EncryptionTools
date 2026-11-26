@@ -104,7 +104,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
     setKemEncryptedPkgJson('');
     const recipientKey = kemPeerPubKeyHex.trim() || kemMyPubKeyHex.trim();
     if (!recipientKey) {
-      setKemError('受取人のML-KEM公開鍵 Hex を入力してください（「暗号鍵生成」ツールで生成できます）');
+      setKemError('受取人のML-KEM公開鍵 Hex を入力してください');
       return;
     }
     if (!kemPlainText.trim()) {
@@ -130,7 +130,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
     setKemError('');
     setKemDecryptedText('');
     if (!kemMySecKeyHex.trim()) {
-      setKemError('復号に使用するML-KEM秘密鍵 Hex を指定してください（「暗号鍵生成」ツールで生成可能）');
+      setKemError('復号に使用するML-KEM秘密鍵 Hex を指定してください');
       return;
     }
     if (!kemEncryptedPkgJson.trim()) {
@@ -183,7 +183,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
       if (kemAction === 'encrypt') {
         const recipientKey = kemPeerPubKeyHex.trim() || kemMyPubKeyHex.trim();
         if (!recipientKey) {
-          throw new Error('受取人のML-KEM公開鍵 Hex を入力してください（「暗号鍵生成」ツールで生成可能）');
+          throw new Error('受取人のML-KEM公開鍵 Hex を入力してください');
         }
         const fileBytes = new Uint8Array(selectedFile.buffer);
         const pkg = await encryptHybridMlKem(fileBytes, recipientKey, kemLevel, {
@@ -227,7 +227,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
     setDsaError('');
     setDsaSignatureHex('');
     if (!dsaSecKeyHex.trim()) {
-      setDsaError('署名に使用するML-DSA秘密鍵 Hex を指定してください（「暗号鍵生成」ツールで生成可能）');
+      setDsaError('署名に使用するML-DSA秘密鍵 Hex を指定してください');
       return;
     }
     if (!dsaMessage.trim()) {
@@ -282,13 +282,13 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-100">耐量子暗号 (Post-Quantum Cryptography)</h2>
+              <h2 className="text-lg font-bold text-slate-100">耐量子暗号</h2>
               <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono font-medium">
                 NIST FIPS 203 / 204
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              量子コンピュータによる解読耐性を持つML-KEM (Kyber) 格子暗号化およびML-DSA (Dilithium) 格子署名
+              ML-KEM 格子暗号化・ML-DSA 格子署名
             </p>
           </div>
         </div>
@@ -336,9 +336,9 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                   onChange={(e) => setKemLevel(e.target.value as any)}
                   className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-indigo-300 font-mono text-xs focus:outline-none focus:border-indigo-500"
                 >
-                  <option value="512">ML-KEM-512 (高速 / AES-128同等)</option>
-                  <option value="768">ML-KEM-768 (標準推奨 / AES-192同等)</option>
-                  <option value="1024">ML-KEM-1024 (最高強度 / AES-256同等)</option>
+                  <option value="512">ML-KEM-512 (AES-128相当)</option>
+                  <option value="768">ML-KEM-768 (推奨 / AES-192相当)</option>
+                  <option value="1024">ML-KEM-1024 (最高強度 / AES-256相当)</option>
                 </select>
               </div>
               {onNavigateToKeyGenerator && (
@@ -348,7 +348,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                   className="px-3.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold flex items-center justify-center gap-1.5 border border-indigo-500/40 transition-colors"
                 >
                   <Key className="w-3.5 h-3.5" />
-                  <span>「暗号鍵生成」でML-KEM鍵を生成</span>
+                  <span>新しく鍵を生成</span>
                 </button>
               )}
             </div>
@@ -550,7 +550,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>暗号化パッケージ JSON (ML-KEMカプセル + AES-GCM暗号文)</span>
+                          <span>暗号化パッケージ JSON</span>
                         </span>
                         <button
                           type="button"
@@ -606,7 +606,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>復号結果 (平文)</span>
+                          <span>復号結果</span>
                         </span>
                         <button
                           type="button"
@@ -714,9 +714,9 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                   onChange={(e) => setDsaLevel(e.target.value as any)}
                   className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-indigo-300 font-mono text-xs focus:outline-none focus:border-indigo-500"
                 >
-                  <option value="44">ML-DSA-44 (NIST Category 2)</option>
-                  <option value="65">ML-DSA-65 (NIST Category 3 - 標準推奨)</option>
-                  <option value="87">ML-DSA-87 (NIST Category 5 - 最高強度)</option>
+                  <option value="44">ML-DSA-44 (Category 2)</option>
+                  <option value="65">ML-DSA-65 (Category 3 / 推奨)</option>
+                  <option value="87">ML-DSA-87 (Category 5 / 最高強度)</option>
                 </select>
               </div>
               {onNavigateToKeyGenerator && (
@@ -726,7 +726,7 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                   className="px-3.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold flex items-center justify-center gap-1.5 border border-indigo-500/40 transition-colors"
                 >
                   <Key className="w-3.5 h-3.5" />
-                  <span>「暗号鍵生成」でML-DSA鍵を生成</span>
+                  <span>新しく鍵を生成</span>
                 </button>
               )}
             </div>
@@ -938,10 +938,10 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <div className="font-semibold text-xs">
-                  {dsaVerifyResult ? '署名検証成功: 有効な耐量子電子署名です' : '署名検証失敗: 署名が無効または改ざんされています'}
+                  {dsaVerifyResult ? '署名検証成功' : '署名検証失敗: 署名が無効または改ざんされています'}
                 </div>
                 <div className="text-[11px] text-slate-400 mt-0.5">
-                  ML-DSA-{dsaLevel} 格子暗号パラメータによる真正性検証
+                  ML-DSA-{dsaLevel} による署名検証
                 </div>
               </div>
             </div>

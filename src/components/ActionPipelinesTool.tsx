@@ -4,8 +4,6 @@ import {
   computeHash,
   bufferToBase64,
   bufferToHex,
-  base64ToBuffer,
-  hexToBuffer,
   encryptFileHybrid,
   encryptFileAesRaw,
   signData,
@@ -15,7 +13,7 @@ import { generateSelfDecryptingHtml } from '../utils/selfDecryptingPackage';
 import { createEncryptedZip } from '../utils/zipUtils';
 import { createTarArchive, compressTarToGz } from '../utils/tarUtils';
 import { splitSecret, ShamirShare } from '../utils/shamirUtils';
-import { encodeSteganography, calculateImageCapacity, formatBytes } from '../utils/steganographyUtils';
+import { encodeSteganography, calculateImageCapacity } from '../utils/steganographyUtils';
 import { FileLoaderButton } from './FileLoaderButton';
 import { KeyVaultFile } from '../types/crypto';
 import {
@@ -28,16 +26,11 @@ import {
   EyeOff,
   RefreshCw,
   FolderArchive,
-  FileCheck,
   Hash,
   Flame,
   FileCode,
   QrCode,
   Lock,
-  Layers,
-  ArrowRight,
-  FileText,
-  Clock,
   Sparkles,
   Key,
   Trash2,
@@ -84,23 +77,18 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
   const [errorP1, setErrorP1] = useState('');
 
   // -------------------------------------------------------------
-  // Pipeline 2: Dual Share (One-Time Link + Self-Decrypting HTML)
+  // Pipeline 2: Self-Decrypting HTML + Confirmation QR
   // -------------------------------------------------------------
   const [shareText, setShareText] = useState('');
   const [shareTitle, setShareTitle] = useState('');
   const [sharePassword, setSharePassword] = useState('');
   const [showSharePassword, setShowSharePassword] = useState(false);
-  const [durationMinutes, setDurationMinutes] = useState<number>(60);
-  const [burnAfterSeconds, setBurnAfterSeconds] = useState<number>(60);
   const [isProcessingP2, setIsProcessingP2] = useState(false);
   const [resultP2, setResultP2] = useState<{
-    oneTimeUrl: string;
     qrDataUrl: string;
     htmlDownloadUrl: string;
     htmlFilename: string;
-    expiresAt: number;
   } | null>(null);
-  const [copiedP2, setCopiedP2] = useState<string | null>(null);
   const [errorP2, setErrorP2] = useState('');
 
   // -------------------------------------------------------------
@@ -315,11 +303,9 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
       });
 
       setResultP2({
-        oneTimeUrl: '',
         qrDataUrl,
         htmlDownloadUrl,
         htmlFilename: `${shareTitle.trim() || 'secure-note'}.html`,
-        expiresAt: 0,
       });
     } catch (err: any) {
       setErrorP2(`生成エラー: ${err.message}`);
@@ -702,9 +688,9 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
             <Zap className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-100">アクション (一括実行パイプライン)</h2>
+            <h2 className="text-base font-bold text-slate-100">アクションパイプライン</h2>
             <p className="text-[11px] text-slate-400">
-              暗号化・メタデータ削除・圧縮・共有など、頻出するセキュリティ処理を1クリックで一括実行
+              暗号化・メタデータ消去・圧縮・鍵分割などを一括実行
             </p>
           </div>
         </div>
@@ -748,10 +734,10 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
           </div>
           <div className="min-w-0">
             <div className="font-bold text-xs text-slate-100 flex items-center gap-1.5">
-              <span>ワンタイムリンク ＋ 自己復号HTML</span>
+              <span>自己復号HTML ＋ 確認QR</span>
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">
-              時限消滅URLとオフライン単一HTMLの2大共有形式を同時発行
+              オフライン単一HTMLパッケージと確認用QRコードを同時生成
             </div>
           </div>
         </button>
@@ -817,7 +803,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
               <span>電子署名 ＋ ハイブリッド暗号化</span>
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-2">
-              送信者秘密鍵で署名付与後に受取人公開鍵で暗号化（Sign-then-Encrypt）
+              送信者秘密鍵で署名付与後に受取人公開鍵で暗号化
             </div>
           </div>
         </button>
@@ -871,16 +857,6 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
       {activePipeline === 'privacy-encrypt' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
           <div className="md:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="p-3 bg-indigo-950/20 border border-indigo-800/40 rounded-lg space-y-1 text-indigo-200">
-              <div className="font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-indigo-400" />
-                <span>ワークフロー概要</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                ファイルに残留するGPS位置情報やExif・著者タグ等のメタデータを不可逆消去した上で、AES-256-GCM暗号化と改竄照合用SHA-256ハッシュを一括生成します。
-              </p>
-            </div>
-
             <form onSubmit={handleRunPrivacyEncrypt} className="space-y-4">
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">対象ファイル</label>
@@ -1014,23 +990,13 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
         </div>
       )}
 
-      {/* Pipeline 2: Dual Share (One-Time Link + Self-Decrypting HTML) */}
+      {/* Pipeline 2: Self-Decrypting HTML + Confirmation QR */}
       {activePipeline === 'multi-share' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
           <div className="md:col-span-6 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="p-3 bg-amber-950/20 border border-amber-800/40 rounded-lg space-y-1 text-amber-200">
-              <div className="font-semibold flex items-center gap-1.5">
-                <Flame className="w-4 h-4 text-amber-400" />
-                <span>デュアル形式ワンタイム共有</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                ① チャット等ですぐ送れる<strong>URLフラグメント時限消滅リンク</strong>と、② オフラインのどんな環境でも開ける<strong>自己復号HTMLファイル</strong>を1入力で同時に生成します。
-              </p>
-            </div>
-
             <form onSubmit={handleRunMultiShare} className="space-y-4">
               <div>
-                <label className="block text-slate-300 font-semibold mb-1">タイトル / 件名 (任意)</label>
+                <label className="block text-slate-300 font-semibold mb-1">タイトル (任意)</label>
                 <input
                   type="text"
                   value={shareTitle}
@@ -1046,52 +1012,23 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                   value={shareText}
                   onChange={(e) => setShareText(e.target.value)}
                   rows={4}
-                  placeholder="相手に一度だけ安全に伝えたいテキスト・パスワードを入力..."
+                  placeholder="安全に共有したいテキストやパスワードを入力..."
                   required
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">リンク有効期限</label>
-                  <select
-                    value={durationMinutes}
-                    onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value={10}>10分間</option>
-                    <option value={60}>1時間</option>
-                    <option value={1440}>24時間 (1日)</option>
-                    <option value={10080}>7日間</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">開封後自爆タイマー</label>
-                  <select
-                    value={burnAfterSeconds}
-                    onChange={(e) => setBurnAfterSeconds(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value={30}>30秒で消滅</option>
-                    <option value={60}>60秒で消滅</option>
-                    <option value={300}>5分で消滅</option>
-                    <option value={0}>自動消滅なし</option>
-                  </select>
-                </div>
-              </div>
-
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  復号パスワード (任意)
+                  復号パスワード
                 </label>
                 <div className="relative">
                   <input
                     type={showSharePassword ? 'text' : 'password'}
                     value={sharePassword}
                     onChange={(e) => setSharePassword(e.target.value)}
-                    placeholder="空欄の場合はリンク自体に鍵を含めます"
+                    placeholder="復号用パスワードを入力"
+                    required
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 font-mono pr-10 focus:outline-none focus:border-indigo-500"
                   />
                   <button
@@ -1112,7 +1049,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
 
               <button
                 type="submit"
-                disabled={isProcessingP2 || !shareText.trim()}
+                disabled={isProcessingP2 || !shareText.trim() || !sharePassword.trim()}
                 className="w-full py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-medium flex items-center justify-center gap-2 shadow-sm"
               >
                 {isProcessingP2 ? (
@@ -1123,7 +1060,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                 ) : (
                   <>
                     <Zap className="w-4 h-4" />
-                    <span>リンクとHTMLを同時生成</span>
+                    <span>自己復号HTMLを生成</span>
                   </>
                 )}
               </button>
@@ -1132,30 +1069,39 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
 
           <div className="md:col-span-6 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
             <h3 className="font-semibold text-slate-200 border-b border-slate-800 pb-2">
-              同時発行されたセキュア共有パッケージ
+              生成結果
             </h3>
 
             {resultP2 ? (
               <div className="space-y-4">
-                {/* Self-Decrypting HTML */}
                 <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-lg space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-indigo-300 flex items-center gap-1.5">
                       <FileCode className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>自己復号スタンドアロンHTML</span>
+                      <span>自己復号HTMLパッケージ</span>
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    外部サーバー不要で、ブラウザにドラッグ＆ドロップしてパスワードを入力するだけで復号できる単一HTMLファイルです。
+                    ブラウザで開いてパスワードを入力するだけで復号できる単一HTMLファイルです。
                   </p>
                   <a
                     href={resultP2.htmlDownloadUrl}
                     download={resultP2.htmlFilename}
-                    >
+                    className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium flex items-center justify-center gap-2 shadow-sm"
+                  >
                     <Download className="w-4 h-4" />
                     <span>自己復号HTMLファイルを保存</span>
                   </a>
                 </div>
+
+                {resultP2.qrDataUrl && (
+                  <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-lg flex flex-col items-center gap-2">
+                    <span className="text-[11px] text-slate-400">確認用パッケージ識別QR</span>
+                    <div className="p-2 bg-white rounded">
+                      <img src={resultP2.qrDataUrl} alt="Package QR" className="w-32 h-32" />
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-lg space-y-1">
@@ -1171,20 +1117,10 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
       {activePipeline === 'archive-pack' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
           <div className="md:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="p-3 bg-emerald-950/20 border border-emerald-800/40 rounded-lg space-y-1 text-emerald-200">
-              <div className="font-semibold flex items-center gap-1.5">
-                <FolderArchive className="w-4 h-4 text-emerald-400" />
-                <span>複数ファイル一括アーカイブ &amp; 暗号化</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                複数ファイルを1つのアーカイブに圧縮し、AES-256でパスワード保護。Windows/Mac標準ツール対応のZIPまたは高圧縮tar.gzを選択できます。
-              </p>
-            </div>
-
             <form onSubmit={handleRunArchivePack} className="space-y-4">
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  対象ファイル (複数選択可)
+                  対象ファイル
                 </label>
                 <input
                   type="file"
@@ -1326,21 +1262,11 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
       {activePipeline === 'zip-aes-rsa' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
           <div className="md:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="p-3 bg-cyan-950/20 border border-cyan-800/40 rounded-lg space-y-1 text-cyan-200">
-              <div className="font-semibold flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-cyan-400" />
-                <span>ワークフロー概要</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                複数ファイルを1つのZIPアーカイブへ統合し、高速なワンタイムAES-256鍵で暗号化。その鍵を受取人のRSA-OAEP公開鍵で暗号化してカプセル化（LCV_ENC1コンテナ）します。大容量ファイルを安全かつ確実に受取人限定で送付できます。
-              </p>
-            </div>
-
             <form onSubmit={handleRunZipAesRsa} className="space-y-4">
               {/* File Selector */}
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  暗号化するファイル (複数選択可)
+                  暗号化するファイル
                 </label>
                 <div
                   onDragOver={(e) => {
@@ -1414,7 +1340,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
               {/* Archive Name */}
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  アーカイブ名 (拡張子不要)
+                  アーカイブ名
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -1578,13 +1504,6 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                   <Download className="w-4 h-4" />
                   <span>暗号化ファイル ({resultP4.filename}) を保存</span>
                 </a>
-
-                <div className="p-3 bg-slate-950 border border-slate-800/80 rounded-lg text-[11px] text-slate-400 space-y-1">
-                  <div className="font-semibold text-slate-200">復号方法</div>
-                  <p className="leading-relaxed">
-                    受取人は「自動解析・復号」または「RSA暗号」タブにこのファイルをドラッグ＆ドロップし、対応するRSA秘密鍵を指定するだけで自動復号・ZIP展開が実行されます。
-                  </p>
-                </div>
               </div>
             ) : (
               <div className="p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-lg space-y-1">
@@ -1596,20 +1515,10 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
         </div>
       )}
 
-      {/* Pipeline 5: Digital Signature + Hybrid Encryption (Sign-then-Encrypt) */}
+      {/* Pipeline 5: Digital Signature + Hybrid Encryption */}
       {activePipeline === 'sign-encrypt' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
           <div className="md:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="p-3 bg-purple-950/20 border border-purple-800/40 rounded-lg space-y-1 text-purple-200">
-              <div className="font-semibold flex items-center gap-1.5">
-                <FileSignature className="w-4 h-4 text-purple-400" />
-                <span>ワークフロー概要</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                送信者秘密鍵でファイル全体に電子署名を生成した上で、受取人のRSA公開鍵を用いてワンタイムAES-256ハイブリッド暗号化（Sign-then-Encrypt）を行います。受取人は復号と同時に署名の真正性と改竄の不在を検証でき、暗号化とデジタル署名をワンステップで完結させます。
-              </p>
-            </div>
-
             <form onSubmit={handleRunSignEncrypt} className="space-y-4">
               {/* Target File */}
               <div>
@@ -1708,7 +1617,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400">送信者の公開鍵 PEM (受取人の自動検証用・推奨):</span>
+                    <span className="text-slate-400">送信者の公開鍵 PEM (任意・自動検証用):</span>
                     <FileLoaderButton
                       onFileLoaded={(content) => setSenderPublicKeyPem(content)}
                       label="公開鍵読込"
@@ -1719,7 +1628,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                   <textarea
                     value={senderPublicKeyPem}
                     onChange={(e) => setSenderPublicKeyPem(e.target.value)}
-                    placeholder="-----BEGIN PUBLIC KEY-----&#10;送信者の公開鍵 PEM (受取人が復号時に署名真正性を自動照合するためにカプセル化されます)&#10;-----END PUBLIC KEY-----"
+                    placeholder="-----BEGIN PUBLIC KEY-----&#10;送信者の公開鍵 PEM (任意)&#10;-----END PUBLIC KEY-----"
                     rows={2}
                     className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded text-slate-100 font-mono text-[10px] focus:outline-none focus:border-purple-500"
                   />
@@ -1853,13 +1762,6 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                   <Download className="w-4 h-4" />
                   <span>暗号化パッケージ ({resultP5.filename}) を保存</span>
                 </a>
-
-                <div className="p-3 bg-slate-950 border border-slate-800/80 rounded-lg text-[11px] text-slate-400 space-y-1">
-                  <div className="font-semibold text-slate-200">復号と署名検証方法</div>
-                  <p className="leading-relaxed">
-                    受取人はこのファイルを「自動解析・復号」ツールにドラッグ＆ドロップし、自身のRSA秘密鍵を指定するだけで自動復号が行われ、同時に送信者の電子署名検証結果が表示されます。
-                  </p>
-                </div>
               </div>
             ) : (
               <div className="p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-lg space-y-1">
@@ -1875,16 +1777,6 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
       {activePipeline === 'shamir-encrypt' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
           <div className="md:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="p-3 bg-blue-950/20 border border-blue-800/40 rounded-lg space-y-1 text-blue-200">
-              <div className="font-semibold flex items-center gap-1.5">
-                <Share2 className="w-4 h-4 text-blue-400" />
-                <span>ワークフロー概要</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                ファイルを強力なAES-256共通鍵で暗号化し、その暗号鍵をシャミアの秘密分散法（K-of-N 閾値秘密分散）で数学的に分割します。指定した K 個のシェアが集まらない限り、暗号論的に鍵の復元は不可能です。共同管理・取締役会・複数管理者での金庫保管に最適です。
-              </p>
-            </div>
-
             <form onSubmit={handleRunShamirEncrypt} className="space-y-4">
               {/* Target File */}
               <div>
@@ -1925,7 +1817,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
               <div className="grid grid-cols-2 gap-4 p-3 bg-slate-950/60 border border-slate-800 rounded-lg">
                 <div>
                   <label className="block text-slate-300 font-semibold mb-1">
-                    復元閾値 k (必要人数)
+                    復元閾値 k
                   </label>
                   <input
                     type="number"
@@ -1940,13 +1832,13 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 font-mono text-center focus:outline-none focus:border-blue-500"
                   />
                   <span className="text-[10px] text-slate-500 mt-0.5 block">
-                    鍵の復元に最低限必要なシェア数
+                    復元に最低限必要なシェア数
                   </span>
                 </div>
 
                 <div>
                   <label className="block text-slate-300 font-semibold mb-1">
-                    総シェア数 n (配布総数)
+                    総シェア数 n
                   </label>
                   <input
                     type="number"
@@ -1957,7 +1849,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 font-mono text-center focus:outline-none focus:border-blue-500"
                   />
                   <span className="text-[10px] text-slate-500 mt-0.5 block">
-                    発行・配布する合計シェア数
+                    生成する合計シェア数
                   </span>
                 </div>
               </div>
@@ -2075,10 +1967,6 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                     </div>
                   ))}
                 </div>
-
-                <div className="p-2.5 bg-slate-950 border border-slate-800/80 rounded-lg text-[10px] text-slate-400">
-                  【復元方法】参加者のうち任意の {shamirK} 名のシェアを「Shamir秘密分散」または「自動解析・復号」に投入するとAESキーが再構築されます。
-                </div>
               </div>
             ) : (
               <div className="p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-lg space-y-1">
@@ -2094,21 +1982,11 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
       {activePipeline === 'stego-encrypt' && (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
           <div className="md:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-            <div className="p-3 bg-rose-950/20 border border-rose-800/40 rounded-lg space-y-1 text-rose-200">
-              <div className="font-semibold flex items-center gap-1.5">
-                <ImageIcon className="w-4 h-4 text-rose-400" />
-                <span>ワークフロー概要</span>
-              </div>
-              <p className="text-[11px] text-slate-400 leading-relaxed">
-                ファイルをGzip圧縮およびAES-256暗号化した上で、カバー画像のRGB画素最下位ビット(LSB)に不可視埋め込みします。通信監査や検閲を回避し、外見上は無害な画像ファイルとして極秘ファイルを安全に偽装転送できます。
-              </p>
-            </div>
-
             <form onSubmit={handleRunStegoEncrypt} className="space-y-4">
               {/* Secret Target File */}
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  秘匿するファイル (ドキュメント/暗号ファイル等)
+                  秘匿するファイル
                 </label>
                 <div
                   onDragOver={(e) => {
@@ -2147,7 +2025,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-200 flex items-center gap-1.5">
                     <ImageIcon className="w-3.5 h-3.5 text-rose-400" />
-                    <span>カバー画像 (偽装用キャリア画像)</span>
+                    <span>カバー画像</span>
                   </span>
                   <button
                     type="button"
@@ -2210,7 +2088,7 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
               {/* Encryption Password */}
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">
-                  暗号化パスワード (任意・空欄の場合は平文埋め込み)
+                  暗号化パスワード (任意)
                 </label>
                 <div className="relative">
                   <input
@@ -2299,13 +2177,6 @@ export const ActionPipelinesTool: React.FC<Props> = ({ vault }) => {
                   <Download className="w-4 h-4" />
                   <span>偽装画像 ({resultP7.filename}) を保存</span>
                 </a>
-
-                <div className="p-3 bg-slate-950 border border-slate-800/80 rounded-lg text-[11px] text-slate-400 space-y-1">
-                  <div className="font-semibold text-slate-200">復号・抽出方法</div>
-                  <p className="leading-relaxed">
-                    受取人はこのPNG画像を「自動解析・復号」または「ステガノグラフィ」ツールにドラッグ＆ドロップし、パスワードを入力するだけで即座に平文ファイルを抽出・復元できます。
-                  </p>
-                </div>
               </div>
             ) : (
               <div className="p-8 text-center text-slate-500 border border-dashed border-slate-800 rounded-lg space-y-1">

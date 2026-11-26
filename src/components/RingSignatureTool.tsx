@@ -22,11 +22,8 @@ import {
   FileSignature,
   Download,
   AlertTriangle,
-  Info,
   Eye,
   EyeOff,
-  Sparkles,
-  ArrowRight,
 } from 'lucide-react';
 
 interface Props {
@@ -74,7 +71,6 @@ export const RingSignatureTool: React.FC<Props> = ({
   const [isVerifying, setIsVerifying] = useState(false);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [showExplanation, setShowExplanation] = useState(false);
 
   // Initialize ring with user's own key if available
   useEffect(() => {
@@ -86,7 +82,7 @@ export const RingSignatureTool: React.FC<Props> = ({
   const initDefaultRing = (key: RingKeyPair) => {
     const selfMember: RingMember = {
       publicKeyHex: key.publicKeyHex,
-      label: key.label || 'あなた (署名者)',
+      label: key.label || 'あなた',
       isSelf: true,
     };
     setRingMembers([selfMember]);
@@ -223,13 +219,13 @@ export const RingSignatureTool: React.FC<Props> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-100">リング署名 (Ring Signature)</h2>
+              <h2 className="text-lg font-bold text-slate-100">リング署名</h2>
               <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono font-medium">
-                Ed25519-SAG 準拠
+                Ed25519-SAG
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              「グループの誰か1人が署名した」ことを証明しつつ、署名者自身を数学的に完全匿名化
+              グループ内の誰か1人が署名したことを証明し、署名者を特定不能にします
             </p>
           </div>
         </div>
@@ -257,27 +253,6 @@ export const RingSignatureTool: React.FC<Props> = ({
             <span>署名検証</span>
           </button>
         </div>
-      </div>
-
-
-      {/* Info Notice & Concept Accordion */}
-      <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-4 text-xs space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-indigo-300 font-semibold">
-            <Info className="w-4 h-4 text-indigo-400" />
-            <span>リング署名とは？ なぜ署名者を特定できないのか？</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowExplanation(!showExplanation)}
-            className="text-[11px] text-slate-400 hover:text-slate-200 underline"
-          >
-            {showExplanation ? '解説を閉じる' : '仕組みを詳しく'}
-          </button>
-        </div>
-        <p className="text-slate-400 leading-relaxed text-[11px]">
-          通常の電子署名は「誰が署名したか」を明かします。一方、<strong>リング署名（Monero / SAG方式）</strong>は、署名者が任意のおとり公開鍵群（リング）を指定し、数学的な輪（サイクル方程式）を一周させて閉じることで、<strong className="text-slate-200">「リングに含まれるN人のうち確実に誰か1人が署名した」</strong>ことを100%証明しながら、<strong className="text-slate-200">「誰が署名したのかは確率 1/N で完全に特定不能」</strong>にします。内部告発や匿名投票で極めて重要な技術です。
-        </p>
       </div>
 
       {/* Mode 1: Sign Tab */}
@@ -452,7 +427,7 @@ export const RingSignatureTool: React.FC<Props> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       {member.isSelf ? (
                         <span className="px-1.5 py-0.5 bg-indigo-900/60 text-indigo-300 rounded text-[10px] font-semibold">
-                          あなた (署名者)
+                          あなた
                         </span>
                       ) : (
                         <button
@@ -510,7 +485,7 @@ export const RingSignatureTool: React.FC<Props> = ({
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm text-xs"
             >
               <FileSignature className="w-4 h-4" />
-              <span>{isSigning ? '署名を計算中...' : 'リング署名を作成 (1/N 匿名化)'}</span>
+              <span>{isSigning ? '署名を計算中...' : 'リング署名を作成'}</span>
             </button>
           </div>
 
@@ -545,11 +520,11 @@ export const RingSignatureTool: React.FC<Props> = ({
 
                 <div className="space-y-2 p-3 bg-slate-950 border border-slate-800 rounded-xl">
                   <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-400">匿名化リング規模:</span>
+                    <span className="text-slate-400">リング規模:</span>
                     <span className="font-mono font-bold text-indigo-300">{generatedSignature.ring.length} 名</span>
                   </div>
                   <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-slate-400">外部からの特定確率:</span>
+                    <span className="text-slate-400">特定確率:</span>
                     <span className="font-mono font-bold text-emerald-400">
                       1 / {generatedSignature.ring.length} ({((1 / generatedSignature.ring.length) * 100).toFixed(1)}%)
                     </span>
@@ -558,7 +533,7 @@ export const RingSignatureTool: React.FC<Props> = ({
 
                 <div>
                   <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-                    署名パッケージ JSON (署名検証タブへ共有可)
+                    署名パッケージ JSON
                   </span>
                   <pre className="p-3 bg-slate-950 border border-slate-800 rounded-lg font-mono text-[10px] text-slate-300 max-h-60 overflow-y-auto select-all whitespace-pre-wrap break-all leading-normal">
                     {JSON.stringify(generatedSignature, null, 2)}
@@ -569,9 +544,6 @@ export const RingSignatureTool: React.FC<Props> = ({
               <div className="bg-slate-900/50 border border-dashed border-slate-800 rounded-xl p-8 text-center space-y-2">
                 <Users className="w-8 h-8 text-slate-600 mx-auto" />
                 <div className="text-slate-400 font-semibold text-xs">署名が未生成です</div>
-                <div className="text-[11px] text-slate-500">
-                  左側で鍵とおとりを設定し、メッセージを入力して「リング署名を作成」を実行してください
-                </div>
               </div>
             )}
           </div>
@@ -610,13 +582,13 @@ export const RingSignatureTool: React.FC<Props> = ({
               className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm text-xs"
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>{isVerifying ? 'リング方程式を検証中...' : '署名を数学的に検証 (Verify)'}</span>
+              <span>{isVerifying ? '検証中...' : '署名を検証'}</span>
             </button>
           </div>
 
           <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
             <h3 className="font-semibold text-slate-200 pb-2 border-b border-slate-800">
-              検証結果 &amp; 暗号学的証明
+              検証結果
             </h3>
 
             {verificationResult ? (
@@ -625,20 +597,20 @@ export const RingSignatureTool: React.FC<Props> = ({
                   <div className="p-4 bg-emerald-950/30 border border-emerald-700/60 rounded-xl space-y-1.5">
                     <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
                       <ShieldCheck className="w-4 h-4 shrink-0" />
-                      <span>真正なリング署名 (VALID)</span>
+                      <span>署名検証成功</span>
                     </div>
                     <p className="text-[11px] text-slate-300 leading-relaxed">
-                      このメッセージは、リングに含まれる <strong>{verificationResult.ringSize} 名の誰か1人</strong> によって確実に署名されたことが暗号学的に証明されました。
+                      リングに含まれる <strong>{verificationResult.ringSize} 名のうち1名</strong> による署名であることを確認しました。
                     </p>
                   </div>
                 ) : (
                   <div className="p-4 bg-rose-950/30 border border-rose-700/60 rounded-xl space-y-1.5">
                     <div className="flex items-center gap-2 text-rose-400 font-bold text-xs">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
-                      <span>署名検証失敗 (INVALID)</span>
+                      <span>署名検証失敗</span>
                     </div>
                     <p className="text-[11px] text-rose-200 leading-relaxed">
-                      {verificationResult.error || 'リング方程式が閉じませんでした。メッセージまたは公開鍵が改ざんされています。'}
+                      {verificationResult.error || 'メッセージまたは公開鍵が一致しません。'}
                     </p>
                   </div>
                 )}

@@ -3,8 +3,6 @@ import {
   CompressionFormat,
   compressBuffer,
   decompressBuffer,
-  compressStringToBase64,
-  decompressBase64ToString,
   isGzipBuffer,
 } from '../utils/compressionUtils';
 import {
@@ -17,13 +15,12 @@ import {
   Minimize2,
   Maximize2,
   FileText,
-  Layers,
-  Sparkles,
   AlertCircle,
   CheckCircle2,
   ArrowRight,
   Zap,
 } from 'lucide-react';
+import { FeatureLibraryBadge } from './FeatureLibraryBadge';
 
 export const GzipCompressionTool: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<'file' | 'text'>('file');
@@ -236,11 +233,8 @@ export const GzipCompressionTool: React.FC = () => {
         <div>
           <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
             <FileArchive className="w-5 h-5 text-indigo-400" />
-            標準ライブラリ Gzip 圧縮・解凍 (CompressionStream)
+            Gzip / Deflate 圧縮・解凍
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
-            W3C標準 Web API（<code className="text-indigo-300">CompressionStream</code> / <code className="text-indigo-300">DecompressionStream</code>）を採用。外部依存ライブラリなしで完全ローカルに高速処理。
-          </p>
         </div>
 
         {/* Format Selector */}
@@ -393,8 +387,8 @@ export const GzipCompressionTool: React.FC = () => {
                     {isProcessing
                       ? '処理中...'
                       : fileAction === 'compress'
-                      ? '今すぐGzip圧縮を実行'
-                      : '今すぐGzip解凍を実行'}
+                      ? '圧縮を実行'
+                      : '解凍を実行'}
                   </span>
                 </button>
 
@@ -442,7 +436,7 @@ export const GzipCompressionTool: React.FC = () => {
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
-                      <div className="text-[10px] text-slate-400">削減率 / 圧縮率</div>
+                      <div className="text-[10px] text-slate-400">圧縮率</div>
                       <div className="text-sm font-mono font-semibold text-indigo-300 mt-0.5">
                         {fileAction === 'compress'
                           ? `-${(
@@ -575,7 +569,7 @@ export const GzipCompressionTool: React.FC = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-300">
                 <span className="font-semibold">
-                  {textMode === 'compress' ? `圧縮結果 (${textEncoding.toUpperCase()})` : '解凍・復元テキスト'}
+                  {textMode === 'compress' ? `圧縮結果 (${textEncoding.toUpperCase()})` : '解凍テキスト'}
                 </span>
                 {textOutput && (
                   <button
@@ -638,6 +632,12 @@ export const GzipCompressionTool: React.FC = () => {
           </div>
         </div>
       )}
+
+      <FeatureLibraryBadge
+        library="Web CompressionStream API (ブラウザ標準)"
+        hasNetwork={false}
+        networkDetails="通信なし (100% ブラウザ内ローカル処理)"
+      />
     </div>
   );
 };

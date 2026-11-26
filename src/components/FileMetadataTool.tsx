@@ -6,7 +6,6 @@ import {
   readFileMetadata,
   updateFileMetadata,
   stripAllFileMetadata,
-  detectMediaType,
 } from '../utils/metadataUtils';
 import {
   FileText,
@@ -15,24 +14,16 @@ import {
   Video,
   FileQuestion,
   Upload,
-  Download,
   Trash2,
   Save,
-  ShieldAlert,
-  ShieldCheck,
   MapPin,
-  Camera,
   Disc,
-  Calendar,
-  User,
   Info,
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
   Sparkles,
-  ExternalLink,
   Tag,
-  Layers,
 } from 'lucide-react';
 
 export const FileMetadataTool: React.FC = () => {
@@ -430,7 +421,7 @@ export const FileMetadataTool: React.FC = () => {
                 title="GPS、撮影者、著作権、ID3、PDFメタデータなど、すべての個人特定情報を完全に除去してダウンロード"
               >
                 <Trash2 className="w-4 h-4" />
-                <span>メタ情報を全て削除 (匿名化)</span>
+                <span>メタ情報を全て削除</span>
               </button>
 
               {/* Save Updated Button */}
@@ -464,26 +455,26 @@ export const FileMetadataTool: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1">
-                      タイトル / ファイル説明 (Title)
+                      タイトル / ファイル説明
                     </label>
                     <input
                       type="text"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="タイトルを入力 (例: 音声トラック / 風景写真)"
+                      placeholder="タイトルを入力"
                       className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-colors"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1">
-                      作成者 / アーティスト (Artist / Author)
+                      作成者 / アーティスト
                     </label>
                     <input
                       type="text"
                       value={artist}
                       onChange={(e) => setArtist(e.target.value)}
-                      placeholder="例: 作成者名 / 撮影者"
+                      placeholder="作成者名 / 撮影者"
                       className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder-slate-600 outline-none transition-colors"
                     />
                   </div>
@@ -494,7 +485,7 @@ export const FileMetadataTool: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
                     <div>
                       <label className="block text-xs font-medium text-slate-300 mb-1">
-                        アルバム名 (Album)
+                        アルバム名
                       </label>
                       <input
                         type="text"
@@ -506,7 +497,7 @@ export const FileMetadataTool: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-300 mb-1">
-                        リリース年 / 日付 (Year)
+                        リリース年 / 日付
                       </label>
                       <input
                         type="text"
@@ -518,7 +509,7 @@ export const FileMetadataTool: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-300 mb-1">
-                        ジャンル (Genre)
+                        ジャンル
                       </label>
                       <input
                         type="text"
@@ -536,7 +527,7 @@ export const FileMetadataTool: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-slate-300 mb-1">
-                        トラック番号 (Track No.)
+                        トラック番号
                       </label>
                       <input
                         type="text"
@@ -548,7 +539,7 @@ export const FileMetadataTool: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-slate-300 mb-1">
-                        著作権 (Copyright)
+                        著作権
                       </label>
                       <input
                         type="text"
@@ -566,7 +557,7 @@ export const FileMetadataTool: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-slate-300 mb-1">
-                        サブジェクト (Subject)
+                        サブジェクト
                       </label>
                       <input
                         type="text"
@@ -597,7 +588,7 @@ export const FileMetadataTool: React.FC = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-medium text-slate-300 mb-1">
-                          カメラメーカー (Make)
+                          カメラメーカー
                         </label>
                         <input
                           type="text"
@@ -609,7 +600,7 @@ export const FileMetadataTool: React.FC = () => {
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-300 mb-1">
-                          カメラ型番 (Model)
+                          カメラ型番
                         </label>
                         <input
                           type="text"
@@ -652,7 +643,7 @@ export const FileMetadataTool: React.FC = () => {
                 {/* Comment / Remarks */}
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    コメント / 備考 (Comment)
+                    コメント / 備考
                   </label>
                   <textarea
                     rows={2}
@@ -803,18 +794,6 @@ export const FileMetadataTool: React.FC = () => {
                     ))}
                   </div>
                 )}
-              </div>
-
-              {/* Privacy Warning Card */}
-              <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-800/40 text-amber-200 text-xs space-y-1.5">
-                <div className="flex items-center gap-1.5 font-semibold text-amber-300">
-                  <ShieldAlert className="w-4 h-4 shrink-0" />
-                  <span>プライバシーとメタデータのリスク</span>
-                </div>
-                <p className="text-[11px] text-amber-200/80 leading-relaxed">
-                  デジタル写真には撮影したGPS座標（緯度経度・自宅住所）や端末型番、SNS等への投稿時に個人情報が漏洩するリスクがあります。
-                  「メタ情報を全て削除」を実行することで、安全に匿名化して配布可能です。
-                </p>
               </div>
             </div>
           </div>

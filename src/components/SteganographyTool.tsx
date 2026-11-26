@@ -21,15 +21,12 @@ import {
   Lock,
   Unlock,
   Key,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   Copy,
   Check,
   RefreshCw,
-  Sliders,
   Layers,
-  ArrowRight,
   ShieldCheck,
   FileArchive,
   Info,
@@ -344,7 +341,7 @@ export const SteganographyTool: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                画像の最下位ビット (LSB) に秘密のメッセージやファイルを不可視に埋め込み・抽出。人間の目には元の画像と全く区別がつかない状態で極秘保管・通信が可能です。
+                画像の最下位ビットに秘密のメッセージやファイルを埋め込み・抽出します。
               </p>
             </div>
           </div>
@@ -360,7 +357,7 @@ export const SteganographyTool: React.FC = () => {
               }`}
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>埋め込み (Encode)</span>
+              <span>埋め込み</span>
             </button>
             <button
               onClick={() => setActiveMode('decode')}
@@ -371,7 +368,7 @@ export const SteganographyTool: React.FC = () => {
               }`}
             >
               <Unlock className="w-3.5 h-3.5" />
-              <span>抽出・復元 (Decode)</span>
+              <span>抽出・復元</span>
             </button>
           </div>
         </div>
@@ -390,7 +387,7 @@ export const SteganographyTool: React.FC = () => {
                   <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[11px] font-bold">
                     1
                   </span>
-                  母艦画像 (Carrier Image) の選択
+                  母艦画像の選択
                 </h2>
               </div>
 
@@ -474,7 +471,7 @@ export const SteganographyTool: React.FC = () => {
                     <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[11px] font-bold">
                       2
                     </span>
-                    隠す秘密データ (Secret Payload)
+                    隠す秘密データ
                   </h2>
 
                   {/* Text vs File Toggle */}
@@ -738,7 +735,7 @@ export const SteganographyTool: React.FC = () => {
                 <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
                   <span className="text-[10px] text-slate-400 block">Gzip 圧縮</span>
                   <span className="font-semibold text-slate-200">
-                    {encodeResult.isCompressed ? '有効 (最適化済)' : 'なし'}
+                    {encodeResult.isCompressed ? '有効' : 'なし'}
                   </span>
                 </div>
               </div>
@@ -752,9 +749,6 @@ export const SteganographyTool: React.FC = () => {
                       alt="Steganography Output"
                       className="max-h-80 mx-auto rounded-lg object-contain shadow-lg"
                     />
-                    <p className="text-[11px] text-slate-400 mt-2">
-                      見た目は元画像と完全に同一ですが、LSB内にデータが密かに格納されています。
-                    </p>
                   </div>
                 ) : (
                   <div>
@@ -767,7 +761,7 @@ export const SteganographyTool: React.FC = () => {
                     )}
                     <p className="text-[11px] text-amber-300 mt-2 flex items-center justify-center gap-1">
                       <Info className="w-3.5 h-3.5 text-amber-400" />
-                      蛍光色で表示されている箇所が、実際に秘密データが注入されたピクセル領域です。
+                      蛍光色の箇所に秘密データが格納されています
                     </p>
                   </div>
                 )}
@@ -776,9 +770,7 @@ export const SteganographyTool: React.FC = () => {
               {/* Download Button */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
                 <div className="text-[11px] text-slate-400">
-                  ⚠️ <strong className="text-slate-300">注意:</strong>{' '}
-                  必ずダウンロードされた <strong>PNG 形式</strong> のまま保存してください。
-                  JPEG等の不可逆圧縮を通すと最下位ビットが損なわれます。
+                  PNG 形式のまま保存してください（JPEG再圧縮でデータが破損します）
                 </div>
                 <button
                   type="button"
@@ -889,7 +881,7 @@ export const SteganographyTool: React.FC = () => {
                               detectedHeader.isEncrypted ? 'text-amber-400' : 'text-slate-200'
                             }`}
                           >
-                            {detectedHeader.isEncrypted ? 'パスワード保護あり' : 'なし (平文)'}
+                            {detectedHeader.isEncrypted ? 'パスワード保護あり' : 'なし'}
                           </span>
                         </div>
                       </div>

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Upload, FileText, Check } from 'lucide-react';
+import { Upload, Check } from 'lucide-react';
 import { bufferToBase64 } from '../utils/cryptoUtils';
 
 interface FileLoaderButtonProps {

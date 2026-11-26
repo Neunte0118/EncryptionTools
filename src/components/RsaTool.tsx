@@ -285,7 +285,7 @@ export const RsaTool: React.FC<Props> = ({
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Linux (OpenSSL `pkeyutl`) および Windows PowerShell (.NET `RSA.Create()`) との完全互換対応
+              標準 PEM 鍵ペアによるテキストおよび大容量ハイブリッド暗号化
             </p>
           </div>
         </div>
@@ -417,7 +417,7 @@ export const RsaTool: React.FC<Props> = ({
           {/* Public Key */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-indigo-300">公開鍵 PEM (暗号化用)</span>
+              <span className="font-semibold text-indigo-300">公開鍵 PEM</span>
               <div className="flex items-center gap-1">
                 <FileLoaderButton
                   label="読込"
@@ -446,7 +446,7 @@ export const RsaTool: React.FC<Props> = ({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-rose-300">秘密鍵 PEM (復号用)</span>
+                <span className="font-semibold text-rose-300">秘密鍵 PEM</span>
                 <button
                   type="button"
                   onClick={() => setIsPrivRevealed(!isPrivRevealed)}
@@ -507,8 +507,8 @@ export const RsaTool: React.FC<Props> = ({
               }}
               placeholder={
                 action === 'encrypt'
-                  ? '平文メッセージを入力（Linux / PowerShell からも復号可能）'
-                  : 'Base64 暗号文を入力（Linux openssl pkeyutl の出力も対応）'
+                  ? '平文メッセージを入力'
+                  : 'Base64 暗号文を入力'
               }
               className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 text-xs focus:outline-none focus:border-indigo-500 font-mono"
             />
@@ -599,7 +599,7 @@ export const RsaTool: React.FC<Props> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  OpenSSL raw バイナリ (.bin) - CLI完全互換
+                  OpenSSL raw バイナリ (.bin)
                 </button>
                 <button
                   type="button"
@@ -610,7 +610,7 @@ export const RsaTool: React.FC<Props> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  ハイブリッド暗号 (.rsa) - 大容量ファイル対応
+                  ハイブリッド暗号 (.rsa / 大容量対応)
                 </button>
               </div>
             </div>
@@ -620,7 +620,7 @@ export const RsaTool: React.FC<Props> = ({
             <label className="text-xs font-semibold text-slate-200 block">
               {action === 'encrypt'
                 ? '暗号化するファイル'
-                : '復号する暗号化ファイル (Linux / PowerShell で openssl pkeyutl 暗号化した .bin / .enc も自動対応)'}
+                : '復号する暗号化ファイル (.bin / .enc / .rsa)'}
             </label>
             <input
               ref={fileInputRef}
@@ -644,7 +644,7 @@ export const RsaTool: React.FC<Props> = ({
                 <div>
                   <div className="text-xs text-slate-300 font-medium">クリックしてファイルを選択</div>
                   <div className="text-[11px] text-slate-500 mt-1">
-                    Linux OpenSSL `openssl pkeyutl` 出力ファイル (.bin / .enc) またはハイブリッド (.rsa)
+                    対応形式: .bin / .enc / .rsa
                   </div>
                 </div>
               )}

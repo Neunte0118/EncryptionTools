@@ -4,7 +4,6 @@ import {
   Volume2,
   Lock,
   Unlock,
-  Upload,
   Download,
   Eye,
   EyeOff,
@@ -12,8 +11,6 @@ import {
   Check,
   RefreshCw,
   FileAudio,
-  ShieldCheck,
-  AlertTriangle,
 } from 'lucide-react';
 
 export const AudioSteganographyTool: React.FC = () => {
@@ -100,7 +97,7 @@ export const AudioSteganographyTool: React.FC = () => {
           }`}
         >
           <Lock className="w-3.5 h-3.5" />
-          <span>音声へ秘密を埋め込む (封印)</span>
+          <span>音声へ秘密を埋め込む</span>
         </button>
 
         <button
@@ -113,7 +110,7 @@ export const AudioSteganographyTool: React.FC = () => {
           }`}
         >
           <Unlock className="w-3.5 h-3.5" />
-          <span>音声から秘密を抽出 (復号)</span>
+          <span>音声から秘密を抽出</span>
         </button>
       </div>
 
@@ -218,10 +215,7 @@ export const AudioSteganographyTool: React.FC = () => {
                 <div className="p-3 bg-emerald-950/20 border border-emerald-900/60 rounded-lg text-xs space-y-1 text-emerald-300">
                   <div className="font-semibold flex items-center gap-1.5">
                     <Check className="w-4 h-4 text-emerald-400" />
-                    <span>秘密の不可視埋め込みが完了しました</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400">
-                    人間の耳には元の音声と完全に区別がつかない極小の波形ビット変調です。
+                    <span>秘密の埋め込みが完了しました</span>
                   </div>
                 </div>
 
@@ -270,7 +264,7 @@ export const AudioSteganographyTool: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">復号パスワード (設定されている場合)</label>
+                <label className="block text-slate-400 mb-1">復号パスワード (任意)</label>
                 <div className="relative">
                   <input
                     type={showExtractPassword ? 'text' : 'password'}

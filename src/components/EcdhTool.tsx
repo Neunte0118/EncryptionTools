@@ -112,7 +112,7 @@ export const EcdhTool: React.FC<Props> = ({
     setDerivedKeyBase64('');
 
     if (!myPrivKeyPem.trim() || !peerPubKeyPem.trim()) {
-      setErrorMsg('あなたの秘密鍵と相手の公開鍵の両方を指定してください（「暗号鍵生成」ツールで生成できます）');
+      setErrorMsg('あなたの秘密鍵と相手の公開鍵の両方を指定してください');
       return;
     }
 
@@ -185,13 +185,13 @@ export const EcdhTool: React.FC<Props> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-100">ECDH (楕円曲線ディフィー・ヘルマン鍵共有)</h2>
+              <h2 className="text-lg font-bold text-slate-100">ECDH 鍵共有</h2>
               <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono font-medium">
                 {curve}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              盗聴路でも安全に秘密を共有。NIST規格に加え、X25519、ビットコイン等のsecp256k1を完全実装
+              NIST P-256/384/521、X25519、secp256k1 による共有鍵導出
             </p>
           </div>
         </div>
@@ -240,7 +240,7 @@ export const EcdhTool: React.FC<Props> = ({
                 className="text-[11px] text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium"
               >
                 <Key className="w-3.5 h-3.5" />
-                <span>「暗号鍵生成」で鍵を生成</span>
+                <span>新しく鍵を生成</span>
               </button>
             )}
           </div>
@@ -303,7 +303,7 @@ export const EcdhTool: React.FC<Props> = ({
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-[11px] font-semibold text-slate-300">
-                あなたの公開鍵 (相手に送信する鍵)
+                あなたの公開鍵
               </label>
               <button
                 type="button"
@@ -391,7 +391,7 @@ export const EcdhTool: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-400">共有シークレット (Raw Secret Hex):</span>
+              <span className="text-[11px] font-semibold text-slate-400">共有シークレット (Hex):</span>
               <pre className="text-xs font-mono p-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-300 overflow-x-auto whitespace-pre-wrap break-all">
                 {sharedSecretHex}
               </pre>

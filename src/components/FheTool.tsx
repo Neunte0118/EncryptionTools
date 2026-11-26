@@ -19,11 +19,8 @@ import {
   Unlock,
   Plus,
   Play,
-  RotateCcw,
   Check,
   Server,
-  Layers,
-  Calculator,
   Download,
   Upload,
   FileText,
@@ -33,7 +30,6 @@ import {
 } from 'lucide-react';
 
 import { KeyVaultFile } from '../types/crypto';
-import { ShieldAlert } from 'lucide-react';
 
 interface Props {
   vault?: KeyVaultFile;
@@ -667,7 +663,7 @@ export const FheTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }) =>
                 <span>暗号化ファイルのダウンロード</span>
               </h3>
               <p className="text-slate-400 text-[11px] leading-relaxed">
-                作成したデータセットをPaillier暗号化ファイルとしてエクスポートします。このファイルには暗号文のみが含まれ、秘密鍵を持たない第三者や外部サーバーに安全に送信・配布できます。
+                暗号文のみを含む Paillier 暗号化データセット (.fhe.json) として保存します。
               </p>
 
               <div className="p-3 bg-slate-950 border border-slate-800 rounded-lg space-y-1.5 font-mono text-[11px]">

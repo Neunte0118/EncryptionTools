@@ -43,7 +43,6 @@ import {
   Binary,
   Dices,
   Radio,
-  ShieldCheck,
   Menu,
   X,
   Shield,

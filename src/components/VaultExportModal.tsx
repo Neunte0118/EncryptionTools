@@ -210,11 +210,8 @@ export const VaultExportModal: React.FC<Props> = ({
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-100">
-                鍵保管庫のエクスポート・バックアップ
+                鍵保管庫のエクスポート
               </h3>
-              <p className="text-xs text-slate-400">
-                登録済みの暗号鍵を安全にバックアップ・出力します
-              </p>
             </div>
           </div>
           <button
@@ -290,7 +287,7 @@ export const VaultExportModal: React.FC<Props> = ({
           <div className="flex items-center justify-between text-slate-300">
             <span className="font-semibold flex items-center gap-1.5">
               <Key className="w-3.5 h-3.5 text-indigo-400" />
-              エクスポート対象の鍵 ({selectedKeyIds.length} / {vault.keys.length} 件選択中)
+              対象キー ({selectedKeyIds.length} / {vault.keys.length})
             </span>
             <label className="flex items-center gap-1.5 cursor-pointer text-slate-400 hover:text-slate-200">
               <input
@@ -340,14 +337,11 @@ export const VaultExportModal: React.FC<Props> = ({
         {/* Tab 1: Encrypted Backup */}
         {activeTab === 'encrypted' && (
           <div className="space-y-3.5 text-xs">
-            <div className="p-3 bg-indigo-950/40 border border-indigo-900/60 rounded-lg text-indigo-300 leading-relaxed flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold block text-indigo-200 mb-0.5">
-                  AES-256-GCM + PBKDF2 (100,000回) による強固な暗号化
-                </span>
-                設定したマスターパスワードで保管庫全体を暗号化します。USBメモリやクラウドストレージでの長期保管に安全です。
-              </div>
+            <div className="p-2.5 bg-indigo-950/40 border border-indigo-900/60 rounded-lg text-indigo-300 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
+              <span className="font-semibold text-indigo-200">
+                AES-256-GCM + PBKDF2 (100,000回) で暗号化
+              </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -389,18 +383,15 @@ export const VaultExportModal: React.FC<Props> = ({
 
             <div>
               <label className="block font-medium text-slate-300 mb-1">
-                パスワードのヒント (任意)
+                パスワードのヒント
               </label>
               <input
                 type="text"
-                placeholder="例: 私の最初のペットの名前と生年"
+                placeholder="インポート時に表示するヒント（任意）"
                 value={passwordHint}
                 onChange={(e) => setPasswordHint(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">
-                ※ ヒントはインポート時に表示されます。パスワードそのものは含めないでください。
-              </span>
             </div>
 
             <button
@@ -418,14 +409,11 @@ export const VaultExportModal: React.FC<Props> = ({
         {/* Tab 2: Plain JSON */}
         {activeTab === 'json' && (
           <div className="space-y-3.5 text-xs">
-            <div className="p-3 bg-amber-950/40 border border-amber-900/60 rounded-lg text-amber-300 leading-relaxed flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold block text-amber-200 mb-0.5">
-                  セキュリティ上の注意
-                </span>
-                平文 JSON には秘密鍵や共通鍵が暗号化されずにそのまま含まれます。漏洩に注意し、安全なオフライン環境でのみ保管してください。
-              </div>
+            <div className="p-2.5 bg-amber-950/40 border border-amber-900/60 rounded-lg text-amber-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                平文 JSON には秘密鍵や共通鍵がそのまま含まれます。
+              </span>
             </div>
 
             <label className="flex items-center gap-2 p-3 bg-slate-950 border border-slate-800 rounded-lg cursor-pointer">
@@ -435,14 +423,9 @@ export const VaultExportModal: React.FC<Props> = ({
                 onChange={(e) => setExcludePrivateKeys(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-0"
               />
-              <div>
-                <span className="font-semibold text-slate-200 block">
-                  秘密鍵を除外して公開鍵のみエクスポート (安全共有用)
-                </span>
-                <span className="text-slate-400 text-[11px]">
-                  秘密鍵・共通鍵バイナリを取り除き、公開鍵とメタデータのみの安全なJSONを書き出します。
-                </span>
-              </div>
+              <span className="font-semibold text-slate-200">
+                公開鍵のみエクスポート
+              </span>
             </label>
 
             <button
@@ -457,17 +440,12 @@ export const VaultExportModal: React.FC<Props> = ({
         )}
 
         {/* Tab 3: ZIP Archive */}
-        {/* Tab 3: ZIP Archive */}
         {activeTab === 'zip' && (
           <div className="space-y-3.5 text-xs">
-            <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-lg text-slate-300 leading-relaxed">
-              登録されている鍵をそれぞれ独立した標準ファイル（RSA/ECCは <code className="text-indigo-300">.pem</code>、共通鍵は <code className="text-indigo-300">.key</code>、PGPは <code className="text-indigo-300">.asc</code>、メタデータは <code className="text-indigo-300">.json</code>）としてZIPアーカイブ内に整理して出力します。
-            </div>
-
             {/* ZIP Mode Selection */}
             <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2.5">
               <label className="block text-slate-300 font-semibold text-xs">
-                ZIP 出力形式
+                ZIP 出力形式 (.pem / .key / .asc / .json)
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label
@@ -484,10 +462,7 @@ export const VaultExportModal: React.FC<Props> = ({
                     onChange={() => setIsZipEncrypted(false)}
                     className="text-emerald-600 focus:ring-0"
                   />
-                  <div>
-                    <span className="font-semibold block text-xs">暗号化なし (標準ZIP)</span>
-                    <span className="text-[10px] text-slate-500 block">パスワード不要・即時解凍可能</span>
-                  </div>
+                  <span className="font-semibold text-xs">暗号化なし</span>
                 </label>
 
                 <label
@@ -504,23 +479,20 @@ export const VaultExportModal: React.FC<Props> = ({
                     onChange={() => setIsZipEncrypted(true)}
                     className="text-emerald-600 focus:ring-0"
                   />
-                  <div>
-                    <span className="font-semibold block text-xs">パスワード保護 (AES-256 ZIP)</span>
-                    <span className="text-[10px] text-slate-500 block">暗号化アーカイブ</span>
-                  </div>
+                  <span className="font-semibold text-xs">AES-256 暗号化</span>
                 </label>
               </div>
             </div>
 
-            {isZipEncrypted ? (
+            {isZipEncrypted && (
               <div>
                 <label className="block font-medium text-slate-300 mb-1">
-                  ZIPアーカイブ保護パスワード (必須・AES-256)
+                  ZIP パスワード
                 </label>
                 <div className="relative">
                   <input
                     type={showZipPassword ? 'text' : 'password'}
-                    placeholder="パスワードを入力してください"
+                    placeholder="パスワードを入力"
                     value={zipPassword}
                     onChange={(e) => setZipPassword(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 pr-8 py-2 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
@@ -534,10 +506,6 @@ export const VaultExportModal: React.FC<Props> = ({
                   </button>
                 </div>
               </div>
-            ) : (
-              <div className="p-2.5 bg-slate-950/70 border border-slate-800/80 rounded-lg text-slate-400 text-[11px]">
-                暗号化なしの標準ZIP形式で保存します。WindowsやMacなどの標準機能でそのまま解凍できます。
-              </div>
             )}
 
             <button
@@ -548,7 +516,7 @@ export const VaultExportModal: React.FC<Props> = ({
             >
               <FolderArchive className="w-4 h-4" />
               <span>
-                {isZipEncrypted ? '暗号化 ZIP を出力 (.zip)' : '標準 ZIP を出力 (暗号化なし .zip)'}
+                {isZipEncrypted ? '暗号化 ZIP を出力 (.zip)' : 'ZIP を出力 (.zip)'}
               </span>
             </button>
           </div>

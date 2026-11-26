@@ -19,7 +19,7 @@ export const UnifiedSteganographyTool: React.FC = () => {
           }`}
         >
           <Image className="w-4 h-4" />
-          <span>画像ステガノグラフィ (PNG / WebP ピクセル隠蔽)</span>
+          <span>画像ステガノグラフィ (PNG / WebP)</span>
         </button>
 
         <button
@@ -32,7 +32,7 @@ export const UnifiedSteganographyTool: React.FC = () => {
           }`}
         >
           <Volume2 className="w-4 h-4" />
-          <span>音声ステガノグラフィ (WAV 音声波形隠蔽)</span>
+          <span>音声ステガノグラフィ (WAV)</span>
         </button>
       </div>
 

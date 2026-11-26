@@ -179,11 +179,8 @@ export const VaultImportModal: React.FC<Props> = ({
             </div>
             <div>
               <h3 className="text-base font-semibold text-slate-100">
-                鍵保管庫のインポート・復元
+                鍵保管庫のインポート
               </h3>
-              <p className="text-xs text-slate-400">
-                バックアップファイル (.encvault, .json, .zip, .pem) から鍵を取り込みます
-              </p>
             </div>
           </div>
           <button
@@ -230,14 +227,11 @@ export const VaultImportModal: React.FC<Props> = ({
             </div>
             <div>
               <div className="text-sm font-semibold text-slate-200">
-                インポートするファイルを選択
+                ファイルを選択またはドロップ
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">
-                クリックまたはドラッグ＆ドロップ
+              <div className="text-[11px] text-slate-500 mt-1">
+                対応形式: .encvault / .json / .zip / .pem / .key / .asc
               </div>
-            </div>
-            <div className="text-[11px] text-slate-500 leading-relaxed max-w-md mx-auto">
-              暗号化バックアップ（<code className="text-indigo-300">.encvault</code>）、平文保管庫（<code className="text-indigo-300">.json</code>）、一括アーカイブ（<code className="text-indigo-300">.zip</code>）、単体鍵（<code className="text-indigo-300">.pem / .key / .asc</code>）に対応
             </div>
           </div>
         )}
@@ -279,8 +273,8 @@ export const VaultImportModal: React.FC<Props> = ({
                   <Lock className="w-4 h-4 text-indigo-400" />
                   <span>暗号化バックアップの復号</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  このファイルは AES-256-GCM によりパスワード保護されています。エクスポート時に設定したマスターパスワードを入力してください。
+                <p className="text-[11px] text-slate-300">
+                  マスターパスワードを入力してください。
                 </p>
 
                 {inspected.hint && (
@@ -359,10 +353,10 @@ export const VaultImportModal: React.FC<Props> = ({
                           onChange={() => setImportMode('merge')}
                           className="text-indigo-600 focus:ring-0"
                         />
-                        <span>マージ・新規追加 (推奨)</span>
+                        <span>マージ追加 (推奨)</span>
                       </div>
-                      <p className="text-[11px] text-slate-400 mt-1 pl-5 leading-relaxed">
-                        現在の保管庫の鍵をすべて保持し、新規鍵のみを安全に追加します。既存と重複する鍵は自動スキップされます。
+                      <p className="text-[11px] text-slate-400 mt-1 pl-5">
+                        既存の鍵を保持し、新規鍵のみ追加します。
                       </p>
                     </div>
 
@@ -382,10 +376,10 @@ export const VaultImportModal: React.FC<Props> = ({
                           onChange={() => setImportMode('overwrite')}
                           className="text-red-600 focus:ring-0"
                         />
-                        <span>上書き (全置換)</span>
+                        <span>上書き</span>
                       </div>
-                      <p className="text-[11px] text-slate-400 mt-1 pl-5 leading-relaxed">
-                        現在登録されている鍵を破棄し、インポートファイルの内容で完全に上書きします。
+                      <p className="text-[11px] text-slate-400 mt-1 pl-5">
+                        既存の鍵を破棄し、取り込む鍵で置き換えます。
                       </p>
                     </div>
                   </div>
@@ -396,7 +390,7 @@ export const VaultImportModal: React.FC<Props> = ({
                   <div className="flex items-center justify-between text-slate-300">
                     <span className="font-semibold flex items-center gap-1.5">
                       <Key className="w-3.5 h-3.5 text-sky-400" />
-                      取り込む鍵の選択 ({selectedKeyIds.length} / {candidateKeys.length} 件選択中)
+                      取り込む鍵 ({selectedKeyIds.length} / {candidateKeys.length})
                     </span>
                     <label className="flex items-center gap-1.5 cursor-pointer text-slate-400 hover:text-slate-200">
                       <input

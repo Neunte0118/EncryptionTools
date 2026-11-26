@@ -11,7 +11,6 @@ import { bufferToHex, bufferToBase64 } from '../utils/cryptoUtils';
 import {
   Dices,
   Copy,
-  Check,
   RefreshCw,
 } from 'lucide-react';
 

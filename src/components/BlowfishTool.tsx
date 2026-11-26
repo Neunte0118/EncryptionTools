@@ -9,14 +9,11 @@ import { FeatureLibraryBadge } from './FeatureLibraryBadge';
 import {
   Lock,
   Unlock,
-  Key,
   Copy,
   Check,
   Eye,
   EyeOff,
   Sparkles,
-  Shield,
-  Layers,
 } from 'lucide-react';
 import { hexToBuffer } from '../utils/cryptoUtils';
 
@@ -183,7 +180,7 @@ export const BlowfishTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator 
                         : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    CBC (8B IV付き・推奨)
+                    CBC (推奨)
                   </button>
                   <button
                     type="button"
@@ -194,22 +191,22 @@ export const BlowfishTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator 
                         : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    ECB (単純ブロック)
+                    ECB
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-200 mb-1">鍵長 (ビット)</label>
+                <label className="block font-semibold text-slate-200 mb-1">鍵長</label>
                 <select
                   value={keyBits}
                   onChange={(e) => setKeyBits(parseInt(e.target.value, 10))}
                   className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 font-mono"
                 >
-                  <option value={128}>128 ビット (16 バイト)</option>
-                  <option value={192}>192 ビット (24 バイト)</option>
-                  <option value={256}>256 ビット (32 バイト・推奨)</option>
-                  <option value={448}>448 ビット (56 バイト・最大規格)</option>
+                  <option value={128}>128 bit</option>
+                  <option value={192}>192 bit</option>
+                  <option value={256}>256 bit (推奨)</option>
+                  <option value={448}>448 bit (最大)</option>
                 </select>
               </div>
             </div>
@@ -332,7 +329,7 @@ export const BlowfishTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator 
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
               <h3 className="text-xs font-semibold text-slate-200">
-                {action === 'encrypt' ? '暗号化結果 (JSON エンベロープ)' : '復号された平文'}
+                {action === 'encrypt' ? '暗号化結果 (JSON)' : '復号された平文'}
               </h3>
               {outputText && (
                 <button

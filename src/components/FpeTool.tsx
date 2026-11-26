@@ -9,14 +9,11 @@ import { FeatureLibraryBadge } from './FeatureLibraryBadge';
 import {
   Lock,
   Unlock,
-  Key,
   Copy,
   Check,
   CreditCard,
   Hash,
   Sparkles,
-  Shield,
-  Layers,
   FileText,
 } from 'lucide-react';
 import { hexToBuffer } from '../utils/cryptoUtils';
@@ -230,7 +227,7 @@ export const FpeTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }) =>
           {/* Alphabet Selection */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
             <label className="block text-xs font-semibold text-slate-200">
-              対象文字種 (アルファベット基数)
+              対象文字種
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <label
@@ -332,7 +329,7 @@ export const FpeTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }) =>
 
             <div className="space-y-1">
               <label className="text-xs text-slate-400 block font-medium">
-                Tweak (任意・コンテキスト識別文字列)
+                Tweak (コンテキスト識別文字列 / 任意)
               </label>
               <input
                 type="text"
@@ -341,9 +338,6 @@ export const FpeTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }) =>
                 placeholder="例: database-table-card-pan"
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
               />
-              <span className="text-[10px] text-slate-500 block">
-                ※ NIST規格のコンテキスト用ソルト。同じ鍵でもTweakが異なると別の暗号文になります。
-              </span>
             </div>
           </div>
 
@@ -363,7 +357,7 @@ export const FpeTool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }) =>
               className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono"
             />
             <span className="text-[10px] text-slate-500 block">
-              ※ ハイフン(-) やスペース等の区切り記号は暗号化されずに同じ位置に保たれます。
+              ハイフン(-) やスペース等の区切り記号は元の位置に保持されます。
             </span>
 
             {errorMsg && (

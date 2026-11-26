@@ -765,11 +765,10 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
         <div>
           <h2 className="text-xl font-bold text-slate-100 flex items-center gap-2">
             <Radio className="w-5 h-5 text-indigo-400" />
-            完全サーバーレス P2P 通信 (WebRTC / Local)
+            サーバーレス P2P 通信 (WebRTC / BroadcastChannel)
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            シグナリングサーバー不使用。ブラウザ標準の WebRTC DataChannel (方式A: 手動SDP交換)
-            または同一端末タブ間連携により、サーバーを介さずブラウザ同士で暗号化テキスト・ファイル・公開鍵を直接送受信します。
+            ブラウザ同士で暗号化テキスト・ファイル・公開鍵を直接送受信します。
           </p>
         </div>
 
@@ -821,7 +820,7 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
           }`}
         >
           <Layers className="w-4 h-4 shrink-0" />
-          <span>方式A: WebRTC 手動シグナリング (別PC・別端末間 / サーバーゼロ)</span>
+          <span>WebRTC 手動シグナリング (別端末間)</span>
         </button>
 
         <button
@@ -836,7 +835,7 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
           }`}
         >
           <Laptop className="w-4 h-4 shrink-0" />
-          <span>同一端末テスト (BroadcastChannel / 別タブとワンクリック接続)</span>
+          <span>同一端末タブ間連携 (BroadcastChannel)</span>
         </button>
       </div>
 
@@ -850,10 +849,10 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
                 <div>
                   <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
                     <Radio className="w-4 h-4 text-indigo-400" />
-                    WebRTC 手動シグナリング手順
+                    WebRTC 手動接続
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    1台が「ホスト」、もう1台が「ゲスト」を選択し、コードを1度交換するだけで接続できます。
+                    ホストとゲストに分かれて接続コード・応答コードを交換します。
                   </p>
                 </div>
 
@@ -866,7 +865,7 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
                         : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                     }`}
                   >
-                    ホスト (接続を開始)
+                    ホスト
                   </button>
                   <button
                     onClick={() => setRole('join')}
@@ -876,7 +875,7 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
                         : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                     }`}
                   >
-                    ゲスト (接続に参加)
+                    ゲスト
                   </button>
                 </div>
               </div>
@@ -1231,7 +1230,7 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
                       >
                         <div className="flex items-center justify-between gap-4 text-[10px] opacity-75 pb-1 border-b border-white/10">
                           <span className="font-semibold">
-                            {m.sender === 'self' ? '自分' : '相手 (Peer)'}
+                            {m.sender === 'self' ? '自分' : '相手'}
                           </span>
                           <span>{m.timestamp}</span>
                         </div>
@@ -1370,7 +1369,7 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
                   <p className="text-[11px] text-slate-500 mt-1">
                     {selectedSendFile
                       ? `${(selectedSendFile.size / 1024).toFixed(1)} KB`
-                      : '全ファイル形式対応 (ブラウザ直接転送)'}
+                      : '全ファイル形式対応'}
                   </p>
                 </div>
 
@@ -1467,12 +1466,12 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
                             {rf.isVerified ? (
                               <span className="text-emerald-400 flex items-center gap-1 font-medium">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
-                                SHA-256 ハッシュ一致 (改ざんなし・完全性検証済)
+                                SHA-256 一致
                               </span>
                             ) : (
                               <span className="text-rose-400 flex items-center gap-1 font-medium">
                                 <XCircle className="w-3.5 h-3.5" />
-                                ハッシュ不一致 (破損または改ざんの可能性)
+                                SHA-256 不一致
                               </span>
                             )}
                           </div>
@@ -1523,11 +1522,10 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
               <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-5 space-y-4">
                 <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
                   <Share2 className="w-4 h-4 text-indigo-400" />
-                  公開鍵を相手に送信 (Key Share)
+                  公開鍵を送信
                 </h3>
                 <p className="text-xs text-slate-400">
-                  あなたの単一鍵管理ファイル (Vault)
-                  から公開鍵を選択し、P2Pで相手に直接送信します（秘密鍵は送信されません）。
+                  保管庫から公開鍵を選択して相手に直接送信します（秘密鍵は送信されません）。
                 </p>
 
                 <div className="space-y-3">
@@ -1640,7 +1638,7 @@ export const P2PCommunicationTool: React.FC<Props> = ({ vault, onVaultChange }) 
                               className="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
                             >
                               <PlusCircle className="w-3.5 h-3.5" />
-                              鍵管理ファイルに保存 (追加)
+                              保管庫に保存
                             </button>
                           )}
                         </div>

@@ -6,14 +6,12 @@ import {
   parseShareString,
   ShamirShare,
   ReconstructResult,
-  generateMathSimulation,
 } from '../utils/shamirUtils';
 import { KeyVaultFile, KeyVaultItem } from '../types/crypto';
 import {
   Shield,
   Key,
   Split,
-  FileText,
   File,
   Upload,
   Download,
@@ -22,18 +20,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   Lock,
-  Unlock,
   Printer,
   QrCode,
   Eye,
   EyeOff,
-  RefreshCw,
   Trash2,
   Plus,
   Minus,
-  Sliders,
-  Sparkles,
-  Info,
 } from 'lucide-react';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
 
@@ -42,7 +35,7 @@ interface ShamirSecretSharingToolProps {
   onImportToVault?: (key: KeyVaultItem) => void;
 }
 
-type MainTab = 'split' | 'reconstruct' | 'math';
+type MainTab = 'split' | 'reconstruct';
 
 export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = ({
   vault,
@@ -79,11 +72,6 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
   const [importedToVaultSuccess, setImportedToVaultSuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const reconstructFileInputRef = useRef<HTMLInputElement>(null);
-
-  // --- Math Demo State ---
-  const [demoK, setDemoK] = useState<number>(3);
-  const [demoN, setDemoN] = useState<number>(5);
-  const [demoSecret, setDemoSecret] = useState<number>(35);
 
   // Adjust totalSharesN if thresholdK increases
   useEffect(() => {
@@ -413,9 +401,6 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
   const detectedThreshold = validParsedCount[0]?.k ?? null;
   const detectedTotal = validParsedCount[0]?.n ?? null;
 
-  // Math simulation data
-  const mathData = generateMathSimulation(demoK, demoN, demoSecret);
-
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header Banner */}
@@ -432,9 +417,7 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
               </h2>
             </div>
             <p className="text-slate-400 text-sm max-w-2xl leading-relaxed">
-              Shamir's Secret Sharing (k, n) 閾値法。秘密を <span className="text-cyan-400 font-semibold">n 個のシェア</span> に分散し、
-              任意の <span className="text-cyan-400 font-semibold">k 個</span> が集まった時のみ復元できます。
-              k-1個以下では数学的に1ビットの情報も漏洩しない情報理論的安全（完全秘匿）を実現します。
+              秘密を <span className="text-cyan-400 font-semibold">n 個のシェア</span> に分割し、任意の <span className="text-cyan-400 font-semibold">k 個</span> が揃った時のみ復元します。
             </p>
           </div>
 
@@ -711,9 +694,6 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
                         ))}
                       </select>
                     </div>
-                    <p className="text-[11px] text-slate-500">
-                      復元に必要な最低シェア数。これ未満では1ビットも復元できません。
-                    </p>
                   </div>
 
                   {/* Total shares n */}
@@ -772,29 +752,15 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
                         ))}
                       </select>
                     </div>
-                    <p className="text-[11px] text-slate-500">
-                      参加者に1枚ずつ手渡す発行枚数。
-                    </p>
                   </div>
                 </div>
 
                 {/* Scenario Summary Box */}
-                <div className="bg-slate-950/80 border border-slate-800/80 rounded-lg p-3 text-xs space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-cyan-300 font-medium">
-                    <Shield className="w-3.5 h-3.5" />
-                    <span>
-                      {thresholdK} of {totalSharesN} 閾値スキーム
-                    </span>
-                  </div>
-                  <p className="text-slate-400 leading-relaxed text-[11px]">
-                    ・{totalSharesN}人に別々に保管してもらいます。
-                    <br />
-                    ・任意の <strong className="text-white">{thresholdK}人</strong> が合意すれば完全復元。
-                    <br />
-                    ・もし <strong className="text-white">{totalSharesN - thresholdK}人</strong> がシェアを紛失しても復元可能。
-                    <br />
-                    ・<strong className="text-white">{thresholdK - 1}人以下</strong> が結託しても秘密は絶対に解読されません。
-                  </p>
+                <div className="bg-slate-950/80 border border-slate-800/80 rounded-lg px-3 py-2 text-xs text-slate-400 flex items-center gap-2">
+                  <Shield className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span>
+                    {totalSharesN}枚発行し、任意の <strong className="text-white">{thresholdK}枚</strong> で復元可能（最大 {totalSharesN - thresholdK}枚まで紛失許容）
+                  </span>
                 </div>
 
                 {splitError && (
@@ -996,10 +962,6 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
                     <h3 className="text-base font-semibold text-slate-200">
                       シェアがまだ生成されていません
                     </h3>
-                    <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                      左側の設定で秘密（パスワード、シードフレーズ、またはファイル）を入力し、
-                      復元閾値 (k) と総シェア数 (n) を指定して「シェアを生成」を押してください。
-                    </p>
                   </div>
                 </div>
               )}
@@ -1186,7 +1148,7 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
                   className="w-full py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-cyan-900/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <Key className="w-4 h-4" />
-                  <span>秘密を復元する (Lagrange補間)</span>
+                  <span>秘密を復元</span>
                 </button>
               </div>
             </div>
@@ -1202,7 +1164,7 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
                         <h3 className="text-base font-bold text-white">秘密の復元に成功しました</h3>
                       </div>
                       <span className="px-2.5 py-1 rounded bg-emerald-950/80 border border-emerald-800/80 text-emerald-300 text-xs font-mono font-semibold">
-                        完全性検証済 (CRC32一致)
+                        CRC32 検証済
                       </span>
                     </div>
 
@@ -1211,7 +1173,7 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
                       <div className="flex justify-between text-slate-300">
                         <span>適用スキーム:</span>
                         <span className="text-cyan-400 font-bold">
-                          {reconstructResult.threshold} of {reconstructResult.total} (必要閾値: {reconstructResult.threshold} 枚)
+                          {reconstructResult.threshold} of {reconstructResult.total}
                         </span>
                       </div>
                       <div className="flex justify-between text-slate-300">
@@ -1384,213 +1346,9 @@ export const ShamirSecretSharingTool: React.FC<ShamirSecretSharingToolProps> = (
                     <h3 className="text-base font-semibold text-slate-200">
                       復元待機中
                     </h3>
-                    <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                      左側に各保管者から集めたシェア（閾値 k 枚以上）を貼り付けて「秘密を復元する」を実行してください。
-                      元のデータが復元・検証されます。
-                    </p>
                   </div>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* 3. HOW IT WORKS & MATH VISUALIZATION TAB */}
-      {/* ========================================================= */}
-      {activeTab === 'math' && (
-        <div className="space-y-6">
-          {/* Conceptual intro cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-              <div className="flex items-center gap-2 text-cyan-400 font-bold text-sm">
-                <Shield className="w-4 h-4" />
-                <span>1. 情報理論的安全 (完全秘匿)</span>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                k-1個のシェアからは、どんなスーパーコンピュータや量子計算機を用いても、秘密の候補が全空間に等確率で広がり、1ビットの情報すら漏洩しません。
-              </p>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-              <div className="flex items-center gap-2 text-cyan-400 font-bold text-sm">
-                <Split className="w-4 h-4" />
-                <span>2. 2次元多項式と y切片</span>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                秘密 <code className="text-cyan-300 font-mono">S</code> を定数項とする k-1 次多項式 <code className="text-cyan-300 font-mono">f(x)</code> を生成します。各シェアは曲線上の点 <code className="text-cyan-300 font-mono">(x, f(x))</code> です。
-              </p>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-              <div className="flex items-center gap-2 text-cyan-400 font-bold text-sm">
-                <Sparkles className="w-4 h-4" />
-                <span>3. 有限体 GF(256) の適用</span>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                実数計算の丸め誤差や桁肥大を防ぐため、AESと同じガロア体 GF(256) 上で演算します。各シェアのサイズは元の秘密と完全に同一（1倍）を維持します。
-              </p>
-            </div>
-
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-                <Lock className="w-4 h-4" />
-                <span>4. 外部暗号ライブラリ不使用</span>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                GF(256)演算、多項式生成、ラグランジュ補間、CRC32整合性検査まですべてPure TypeScriptで自前実装しています（※QRコード描画のみ qrcode ライブラリを使用）。
-              </p>
-            </div>
-          </div>
-
-          {/* Interactive Math Curve Demo */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <span>多項式曲線の幾何学的シミュレーション</span>
-                </h3>
-                <p className="text-xs text-slate-400 mt-1">
-                  2次曲線（k=3の場合: 放物線）において、任意の3点があれば曲線全体と y切片 (x=0) が一意に定まります。
-                </p>
-              </div>
-
-              {/* Number controls */}
-              <div className="flex items-center gap-3 text-xs bg-slate-950/80 border border-slate-800 p-2 rounded-lg">
-                <span className="text-slate-300 font-medium">秘密 S = f(0):</span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setDemoSecret((prev) => Math.max(1, prev - 5))}
-                    className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700 transition-colors shrink-0"
-                    title="-5"
-                  >
-                    <Minus className="w-3 h-3" />
-                  </button>
-
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={demoSecret}
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value, 10);
-                      if (!isNaN(v)) setDemoSecret(Math.max(1, Math.min(100, v)));
-                    }}
-                    className="w-14 py-1 text-center font-mono font-bold text-xs bg-slate-900 border border-slate-700 text-cyan-300 rounded focus:outline-none focus:border-cyan-500"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setDemoSecret((prev) => Math.min(100, prev + 5))}
-                    className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center border border-slate-700 transition-colors shrink-0"
-                    title="+5"
-                  >
-                    <Plus className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* SVG Interactive Coordinate Chart */}
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-hidden relative">
-              <div className="h-64 w-full relative flex items-center justify-center">
-                <svg
-                  viewBox="0 0 600 240"
-                  className="w-full h-full overflow-visible"
-                  preserveAspectRatio="xMidYMid meet"
-                >
-                  {/* Grid Lines */}
-                  <line x1="50" y1="20" x2="50" y2="200" stroke="#334155" strokeWidth="1.5" />
-                  <line x1="50" y1="200" x2="560" y2="200" stroke="#334155" strokeWidth="1.5" />
-
-                  {/* Axis Labels */}
-                  <text x="35" y="25" fill="#94a3b8" fontSize="10" textAnchor="end">
-                    y = f(x)
-                  </text>
-                  <text x="560" y="215" fill="#94a3b8" fontSize="10">
-                    x (シェア番号)
-                  </text>
-
-                  {/* Secret point at (0, secret) */}
-                  {(() => {
-                    // scale secret: y = 200 - demoSecret * 2.5
-                    const sy = Math.max(30, Math.min(190, 200 - demoSecret * 2.5));
-                    return (
-                      <g>
-                        <circle cx="50" cy={sy} r="6" fill="#06b6d4" className="animate-pulse" />
-                        <text x="62" y={sy + 4} fill="#22d3ee" fontSize="11" fontWeight="bold">
-                          秘密 S = f(0) [{demoSecret}]
-                        </text>
-                      </g>
-                    );
-                  })()}
-
-                  {/* Share points (x=1..5) */}
-                  {mathData.points.map((pt) => {
-                    const cx = 50 + pt.x * 90;
-                    // Normalize y value for visualization
-                    const cy = Math.max(30, Math.min(190, 200 - (demoSecret + pt.x * 8) * 1.8));
-
-                    return (
-                      <g key={pt.x}>
-                        <line
-                          x1={cx}
-                          y1="200"
-                          x2={cx}
-                          y2={cy}
-                          stroke="#475569"
-                          strokeDasharray="3 3"
-                        />
-                        <circle cx={cx} cy={cy} r="5" fill="#3b82f6" />
-                        <text
-                          x={cx}
-                          y={cy - 10}
-                          fill="#93c5fd"
-                          fontSize="10"
-                          textAnchor="middle"
-                          fontWeight="bold"
-                        >
-                          シェア #{pt.x}
-                        </text>
-                        <text x={cx} y="215" fill="#64748b" fontSize="10" textAnchor="middle">
-                          x={pt.x}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-
-              <div className="mt-2 text-center text-xs text-slate-400">
-                2点だけ知っていても放物線は無限に傾きを変えられるため、y切片（秘密）を推定することは不可能です。
-                3点すべてが揃って初めて、ラグランジュ補間により y切片が特定されます。
-              </div>
-            </div>
-
-            {/* Practical Use Cases Comparison */}
-            <div className="space-y-3 pt-2">
-              <h4 className="text-sm font-semibold text-slate-200">実務での活用シナリオ</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 bg-slate-950 rounded-lg border border-slate-800 space-y-1">
-                  <div className="font-semibold text-cyan-400">
-                    暗号資産・重要ウォレットのソーシャルリカバリ (3 of 5)
-                  </div>
-                  <p className="text-slate-400 leading-relaxed text-[11px]">
-                    家族、信頼できる友人、弁護士、貸金庫に1枚ずつ配布。本人が紛失したり万が一の時でも、3名が集まれば資産を復元可能。誰も単独では資産を盗めません。
-                  </p>
-                </div>
-
-                <div className="p-3.5 bg-slate-950 rounded-lg border border-slate-800 space-y-1">
-                  <div className="font-semibold text-cyan-400">
-                    企業のBCP・マスター暗号鍵の分散管理 (2 of 3)
-                  </div>
-                  <p className="text-slate-400 leading-relaxed text-[11px]">
-                    CEO、CTO、法務担当に分散保管。CEO単独の暴走や急逝を防ぎつつ、重大インシデント時には2名の承認で安全にシステム秘密鍵を復元できます。
-                  </p>
-                </div>
-              </div>
             </div>
           </div>
         </div>

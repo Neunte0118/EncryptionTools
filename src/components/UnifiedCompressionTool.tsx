@@ -24,7 +24,7 @@ export const UnifiedCompressionTool: React.FC = () => {
               format === 'zip' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            ZIP (標準 / 暗号化)
+            ZIP
           </button>
           <button
             type="button"
@@ -33,7 +33,7 @@ export const UnifiedCompressionTool: React.FC = () => {
               format === 'tar' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            tar アーカイブ
+            tar
           </button>
           <button
             type="button"
@@ -42,7 +42,7 @@ export const UnifiedCompressionTool: React.FC = () => {
               format === 'gzip' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            Gzip 圧縮
+            Gzip
           </button>
         </div>
       </div>

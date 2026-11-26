@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  KeyGenOptions,
-  GeneratedKeyResult,
   generateKeyPairOrKey,
   HashAlgorithm,
   bufferToBase64,
@@ -51,7 +49,6 @@ import {
   Cpu,
   Tag,
   Users,
-  Dices,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -614,14 +611,9 @@ export const KeyGeneratorTool: React.FC<Props> = ({
             <Key className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-100">暗号鍵生成</h2>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 font-mono font-medium">
-                中央統合キー生成
-              </span>
-            </div>
+            <h2 className="text-lg font-bold text-slate-100">暗号鍵生成</h2>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              RSA、ECC、耐量子暗号、共通鍵、OpenPGP、リング署名、準同型暗号など全ての鍵をここで生成します
+              公開鍵・共通鍵・耐量子暗号・OpenPGP などの鍵を生成
             </p>
           </div>
         </div>
@@ -817,7 +809,7 @@ export const KeyGeneratorTool: React.FC<Props> = ({
 
           {(keyType === 'ecdsa' || keyType === 'ecdh') && (
             <div>
-              <label className="block text-slate-400 mb-1">定義済み楕円曲線 (Named Curve)</label>
+              <label className="block text-slate-400 mb-1">楕円曲線</label>
               <select
                 value={namedCurve}
                 onChange={(e) => setNamedCurve(e.target.value as 'P-256' | 'P-384' | 'P-521')}
@@ -1306,7 +1298,7 @@ export const KeyGeneratorTool: React.FC<Props> = ({
               <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-200">
-                    公開鍵 (Public Key)
+                    公開鍵
                   </span>
                   <div className="flex items-center gap-1">
                     <button
@@ -1348,7 +1340,7 @@ export const KeyGeneratorTool: React.FC<Props> = ({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-rose-300 flex items-center gap-1">
                     <Shield className="w-3.5 h-3.5 text-rose-400" />
-                    <span>秘密鍵 (Private / Secret Key)</span>
+                    <span>秘密鍵</span>
                   </span>
                   <div className="flex items-center gap-1">
                     <button
@@ -1404,7 +1396,7 @@ export const KeyGeneratorTool: React.FC<Props> = ({
               <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 md:col-span-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-200">
-                    共通鍵・パスフレーズ (Raw Secret)
+                    共通鍵・パスフレーズ
                   </span>
                   <div className="flex items-center gap-1">
                     <button

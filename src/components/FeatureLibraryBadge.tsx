@@ -11,7 +11,7 @@ interface Props {
 export const FeatureLibraryBadge: React.FC<Props> = ({
   library,
   hasNetwork = false,
-  networkDetails = '通信なし (100% ブラウザ内ローカル処理・外部送信なし)',
+  networkDetails = '通信なし (ブラウザ内ローカル処理)',
   className = '',
 }) => {
   return (

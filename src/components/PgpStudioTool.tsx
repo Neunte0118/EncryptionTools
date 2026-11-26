@@ -5,7 +5,7 @@ import {
   encryptPgpFile,
   decryptPgpFile,
 } from '../utils/pgpUtils';
-import { KeyVaultFile, KeyVaultItem } from '../types/crypto';
+import { KeyVaultFile } from '../types/crypto';
 import { FileLoaderButton } from './FileLoaderButton';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
 import {
@@ -301,7 +301,7 @@ export const PgpStudioTool: React.FC<Props> = ({
               className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-semibold"
             >
               <Key className="w-3.5 h-3.5" />
-              <span>「暗号鍵生成」でOpenPGP鍵を生成</span>
+              <span>新しく鍵を生成</span>
             </button>
           )}
         </div>
@@ -352,7 +352,7 @@ export const PgpStudioTool: React.FC<Props> = ({
                 type="password"
                 value={encPassphrase}
                 onChange={(e) => setEncPassphrase(e.target.value)}
-                placeholder="パスフレーズのみで対称暗号化する場合はここに入力"
+                placeholder="パスフレーズ (公開鍵なしでも暗号化可)"
                 className="flex-1 px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 text-xs font-mono focus:outline-none focus:border-indigo-500"
               />
               <FileLoaderButton
@@ -460,7 +460,7 @@ export const PgpStudioTool: React.FC<Props> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{action === 'encrypt' ? '暗号化結果 (PGP Armor)' : '復号結果 (平文)'}</span>
+                  <span>{action === 'encrypt' ? '暗号化結果 (OpenPGP)' : '復号結果'}</span>
                 </span>
                 <div className="flex items-center gap-2">
                   <button

@@ -85,13 +85,13 @@ export const ChaCha20Tool: React.FC<Props> = ({
     if (keyInputType === 'vault') {
       const vk = chachaVaultKeys.find((k) => k.id === selectedVaultKeyId);
       if (!vk || !vk.rawKeyBase64) {
-        throw new Error('保管庫からChaCha20キーを選択してください（「暗号鍵生成」ツールで生成できます）');
+        throw new Error('保管庫からChaCha20キーを選択してください');
       }
       keyStr = vk.rawKeyBase64;
     }
 
     if (!keyStr) {
-      throw new Error('共通鍵（Base64 または Hex 32バイト）を入力してください。「暗号鍵生成」ツールで生成できます');
+      throw new Error('共通鍵 (Base64 / Hex 32バイト) を入力してください');
     }
 
     // Try Base64 or Hex
@@ -312,7 +312,7 @@ export const ChaCha20Tool: React.FC<Props> = ({
       {/* Algorithm Variant Selection */}
       <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-3">
         <label className="text-xs font-semibold text-slate-200 block">
-          暗号化アルゴリズム種別 (ChaCha / Salsa 規格)
+          暗号化アルゴリズム
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <button
@@ -454,7 +454,7 @@ export const ChaCha20Tool: React.FC<Props> = ({
                     className="px-3 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold rounded-lg border border-indigo-500/40 flex items-center gap-1.5 shrink-0"
                   >
                     <Key className="w-3.5 h-3.5" />
-                    <span>「暗号鍵生成」で作成</span>
+                    <span>新しく鍵を生成</span>
                   </button>
                 )}
               </div>

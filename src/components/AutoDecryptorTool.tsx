@@ -24,9 +24,6 @@ import {
   EyeOff,
   RefreshCw,
   FolderArchive,
-  ArrowRight,
-  ShieldCheck,
-  FileArchive,
   FileCheck,
 } from 'lucide-react';
 
@@ -295,11 +292,8 @@ export const AutoDecryptorTool: React.FC<Props> = ({ vault, initialFiles }) => {
               暗号化ファイルや鍵をドラッグ＆ドロップ
             </div>
             <div className="text-xs text-slate-400 mt-1">
-              またはクリックして複数ファイルを選択（一括投入可能）
+              またはクリックしてファイルを選択 (複数可)
             </div>
-          </div>
-          <div className="text-[11px] text-slate-500 leading-relaxed">
-            OpenSSL（.enc / Salted__）、暗号化ZIP（AES-256 / ZipCrypto）、AES-256、RSA、ChaCha20、OpenPGP、秘密分散シェア、ステガノ画像を自動識別します。
           </div>
         </div>
       </div>
@@ -371,7 +365,7 @@ export const AutoDecryptorTool: React.FC<Props> = ({ vault, initialFiles }) => {
             <div className="text-base font-bold text-slate-100 mt-0.5">{analyzedFiles.length}</div>
           </div>
           <div className="bg-slate-900 border border-emerald-800/50 rounded-xl p-3 text-center">
-            <div className="text-[11px] text-emerald-400 font-medium">復号成功 (DL可能)</div>
+            <div className="text-[11px] text-emerald-400 font-medium">復号成功</div>
             <div className="text-base font-bold text-emerald-300 mt-0.5">{successfulResults.length}</div>
           </div>
           <div className="bg-slate-900 border border-amber-800/50 rounded-xl p-3 text-center">
@@ -452,7 +446,7 @@ export const AutoDecryptorTool: React.FC<Props> = ({ vault, initialFiles }) => {
                                 : 'bg-red-950 text-red-300 border border-red-800'
                             }`}
                           >
-                            {isSuccess ? '復号成功 (保存可能)' : needsKey ? 'パスワード/鍵 入力待ち' : '復号不可'}
+                            {isSuccess ? '復号成功' : needsKey ? 'パスワード/鍵 入力待ち' : '復号不可'}
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">

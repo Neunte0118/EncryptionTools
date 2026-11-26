@@ -12,8 +12,6 @@ import {
   FileCheck,
   CheckCircle2,
   XCircle,
-  ShieldCheck,
-  Zap,
 } from 'lucide-react';
 
 interface HashEntry {
@@ -147,7 +145,7 @@ export const HashTool: React.FC = () => {
       <div className="flex items-center justify-between pb-3 border-b border-slate-800">
         <div className="flex items-center gap-2.5">
           <Hash className="w-5 h-5 text-indigo-400" />
-          <h2 className="text-base font-bold text-slate-100">暗号学的ハッシュ計算 (全規格網羅)</h2>
+          <h2 className="text-base font-bold text-slate-100">ハッシュ計算</h2>
         </div>
 
         <div className="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800 text-xs">
@@ -221,7 +219,7 @@ export const HashTool: React.FC = () => {
       {/* Checksum Verification Box */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
         <label className="block text-xs font-semibold text-slate-200">
-          照合用期待値 (チェックサム自動照合)
+          ハッシュ照合
         </label>
         <input
           type="text"
@@ -257,10 +255,10 @@ export const HashTool: React.FC = () => {
           <div className="flex items-center gap-1 overflow-x-auto text-xs">
             {(
               [
-                { id: 'all', label: 'すべて (11規格)' },
-                { id: 'sha2', label: 'SHA-2 (4規格)' },
-                { id: 'sha3', label: 'SHA-3 / Keccak (3規格)' },
-                { id: 'blake', label: 'BLAKE (2規格)' },
+                { id: 'all', label: 'すべて (12)' },
+                { id: 'sha2', label: 'SHA-2' },
+                { id: 'sha3', label: 'SHA-3 / Keccak' },
+                { id: 'blake', label: 'BLAKE' },
                 { id: 'legacy', label: 'Legacy / 160bit' },
               ] as const
             ).map((tab) => (

@@ -6,7 +6,6 @@ import {
   calculateTimeForRound,
   extractRoundFromCiphertext,
   fetchCurrentDrandBeacon,
-  DRAND_QUICKNET_INFO,
 } from '../utils/timelockUtils';
 import { FileLoaderButton } from './FileLoaderButton';
 import {
@@ -18,16 +17,10 @@ import {
   Copy,
   Check,
   RefreshCw,
-  AlertTriangle,
   CheckCircle2,
   Download,
   Upload,
   FileCheck,
-  ShieldAlert,
-  Radio,
-  ExternalLink,
-  Layers,
-  Sparkles,
 } from 'lucide-react';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
 
@@ -204,7 +197,7 @@ export const TimelockCryptoTool: React.FC = () => {
     setDecryptResult(null);
 
     if (!ciphertextInput.trim()) {
-      setDecryptError('暗号文 (AGE/tlock形式) を入力してください');
+      setDecryptError('暗号文 (.tlock / AGE) を入力してください');
       return;
     }
 
@@ -222,7 +215,7 @@ export const TimelockCryptoTool: React.FC = () => {
       });
     } catch (err: any) {
       if (err.message && err.message.includes('too early')) {
-        setDecryptError(`まだ解錠時刻に達していません。指定のdrandラウンド（時間）が訪れるまで暗号は誰も解けません。\n(${err.message})`);
+        setDecryptError(`まだ解錠時刻に達していません。指定のdrandラウンドまで復号できません。\n(${err.message})`);
       } else {
         setDecryptError(`復号エラー: ${err.message}`);
       }
@@ -579,7 +572,7 @@ export const TimelockCryptoTool: React.FC = () => {
                       </div>
                     ) : (
                       <div className="text-xs text-slate-400">
-                        クリックしてファイルを選択（タイムロック封印）
+                        クリックしてファイルを選択
                       </div>
                     )}
                   </div>
@@ -607,7 +600,7 @@ export const TimelockCryptoTool: React.FC = () => {
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>指定時刻まで封印（暗号化実行）</span>
+                  <span>指定時刻まで封印</span>
                 </>
               )}
             </button>
@@ -790,7 +783,7 @@ export const TimelockCryptoTool: React.FC = () => {
                   {parsedRoundInfo.isMatured ? (
                     <span className="text-emerald-400 font-bold flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>解錠可能（予定時刻到達済）</span>
+                      <span>解錠可能</span>
                     </span>
                   ) : (
                     <span className="text-amber-400 font-medium flex items-center gap-1 font-mono">

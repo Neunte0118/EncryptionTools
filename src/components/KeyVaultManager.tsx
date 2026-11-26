@@ -258,7 +258,7 @@ export const KeyVaultManager: React.FC<Props> = ({
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-md transition-colors shadow-sm"
             >
               <Key className="w-3.5 h-3.5 shrink-0" />
-              <span>「暗号鍵生成」で新しい鍵を作成</span>
+              <span>新しい鍵を作成</span>
             </button>
           )}
 
@@ -266,10 +266,10 @@ export const KeyVaultManager: React.FC<Props> = ({
           <button
             onClick={() => setIsImportModalOpen(true)}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-md transition-colors"
-            title="保管庫ファイルのインポート・復元 (.encvault, .json, .zip, .pem)"
+            title="保管庫ファイルをインポート (.encvault, .json, .zip, .pem)"
           >
             <Upload className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span>インポート (読込)</span>
+            <span>インポート</span>
           </button>
 
           {/* Export Modal Button */}
@@ -279,10 +279,10 @@ export const KeyVaultManager: React.FC<Props> = ({
               setIsExportModalOpen(true);
             }}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-md transition-colors"
-            title="保管庫ファイルのエクスポート・バックアップ (暗号化/JSON/ZIP)"
+            title="保管庫ファイルをエクスポート (.encvault, .json, .zip)"
           >
             <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>エクスポート (書出)</span>
+            <span>エクスポート</span>
           </button>
 
           {/* Manual Add Key */}
@@ -322,7 +322,7 @@ export const KeyVaultManager: React.FC<Props> = ({
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
             <div className="bg-slate-950/70 border border-slate-800/80 rounded p-2.5">
-              <div className="text-slate-400 text-[11px]">推奨暗号鍵 (現代標準)</div>
+              <div className="text-slate-400 text-[11px]">推奨暗号鍵</div>
               <div className="text-base font-bold text-emerald-400 mt-0.5">
                 {modernKeys.length} <span className="text-[11px] font-normal text-slate-500">鍵</span>
               </div>
@@ -339,7 +339,7 @@ export const KeyVaultManager: React.FC<Props> = ({
                 {weakRsaKeys.length} <span className="text-[11px] font-normal text-slate-500">件</span>
               </div>
               <div className="text-[10px] text-slate-500 mt-1">
-                {weakRsaKeys.length > 0 ? '⚠️ 2048bit以上へ移行推奨' : '合格 (脆弱な鍵長なし)'}
+                {weakRsaKeys.length > 0 ? '⚠️ 2048bit以上を推奨' : '合格'}
               </div>
             </div>
 
@@ -353,12 +353,12 @@ export const KeyVaultManager: React.FC<Props> = ({
                 {legacyPkcs1Keys.length} <span className="text-[11px] font-normal text-slate-500">件</span>
               </div>
               <div className="text-[10px] text-slate-500 mt-1">
-                {legacyPkcs1Keys.length > 0 ? 'RSA-OAEP / PSSを推奨' : '合格 (レガシーなし)'}
+                {legacyPkcs1Keys.length > 0 ? 'RSA-OAEP / PSSを推奨' : '合格'}
               </div>
             </div>
 
             <div className="bg-slate-950/70 border border-slate-800/80 rounded p-2.5">
-              <div className="text-slate-400 text-[11px]">用途・メモ未記載</div>
+              <div className="text-slate-400 text-[11px]">メモ未記載</div>
               <div
                 className={`text-base font-bold mt-0.5 ${
                   unmemoedKeys.length > 0 ? 'text-amber-400' : 'text-slate-400'
@@ -366,7 +366,6 @@ export const KeyVaultManager: React.FC<Props> = ({
               >
                 {unmemoedKeys.length} <span className="text-[11px] font-normal text-slate-500">件</span>
               </div>
-              <div className="text-[10px] text-slate-500 mt-1">用途不明による事故防止</div>
             </div>
           </div>
         </div>
@@ -385,9 +384,6 @@ export const KeyVaultManager: React.FC<Props> = ({
                 (最終エクスポート:{' '}
                 {lastBackupTime ? new Date(lastBackupTime).toLocaleString('ja-JP') : '未実施'})
               </span>
-              <p className="text-[11px] text-amber-300/70 mt-0.5">
-                ブラウザのキャッシュ消去等による消失を防ぐため、暗号化保管庫 (.encvault) に保存しておくことを推奨します。
-              </p>
             </div>
           </div>
           <button
@@ -438,34 +434,34 @@ export const KeyVaultManager: React.FC<Props> = ({
           className="bg-slate-900 border border-slate-800 rounded-md px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
         >
           <option value="all">すべての暗号種別 ({vault.keys.length})</option>
-          <optgroup label="非対称暗号 (公開鍵 / 署名)">
+          <optgroup label="非対称暗号">
             <option value="rsa-oaep">RSA-OAEP 暗号化</option>
             <option value="rsa-pss">RSA-PSS 署名</option>
             <option value="rsa-pkcs1">RSA-PKCS#1 v1.5</option>
-            <option value="ecdsa">ECDSA 楕円曲線署名</option>
+            <option value="ecdsa">ECDSA 署名</option>
             <option value="ecdh">ECDH 鍵共有</option>
-            <option value="ed25519">Ed25519 高速署名</option>
+            <option value="ed25519">Ed25519 署名</option>
             <option value="x25519">X25519 鍵交換</option>
-            <option value="secp256k1">secp256k1 (Bitcoin/Ethereum)</option>
+            <option value="secp256k1">secp256k1</option>
           </optgroup>
           <optgroup label="共通鍵暗号">
-            <option value="aes-gcm">AES-GCM (認証付き暗号)</option>
-            <option value="aes-cbc">AES-CBC (標準ブロック暗号)</option>
-            <option value="aes-ctr">AES-CTR (カウンタモード)</option>
+            <option value="aes-gcm">AES-GCM</option>
+            <option value="aes-cbc">AES-CBC</option>
+            <option value="aes-ctr">AES-CTR</option>
             <option value="chacha20">ChaCha20-Poly1305</option>
             <option value="hmac">HMAC 署名鍵</option>
           </optgroup>
-          <optgroup label="耐量子暗号 (PQC)">
-            <option value="pqc-kem">ML-KEM (Kyber) 鍵カプセル化</option>
-            <option value="pqc-dsa">ML-DSA (Dilithium) 電子署名</option>
+          <optgroup label="耐量子暗号">
+            <option value="pqc-kem">ML-KEM (Kyber)</option>
+            <option value="pqc-dsa">ML-DSA (Dilithium)</option>
           </optgroup>
-          <optgroup label="高度暗号・セキュリティ">
-            <option value="pgp">OpenPGP 鍵</option>
-            <option value="ring">環署名 (Ring Signature) 鍵</option>
-            <option value="fhe">Paillier 準同型暗号 (FHE) 鍵</option>
-            <option value="abe-master">CP-ABE 認証局マスター鍵</option>
-            <option value="abe-user">CP-ABE ユーザー属性秘密鍵</option>
-            <option value="passphrase">高エントロピーパスフレーズ</option>
+          <optgroup label="その他">
+            <option value="pgp">OpenPGP</option>
+            <option value="ring">リング署名</option>
+            <option value="fhe">Paillier 準同型暗号</option>
+            <option value="abe-master">CP-ABE マスター鍵</option>
+            <option value="abe-user">CP-ABE ユーザー秘密鍵</option>
+            <option value="passphrase">パスフレーズ</option>
           </optgroup>
         </select>
       </div>
@@ -841,19 +837,19 @@ export const KeyVaultManager: React.FC<Props> = ({
                   <option value="rsa-pss">RSA-PSS (署名用)</option>
                   <option value="rsa-oaep">RSA-OAEP (暗号化用)</option>
                   <option value="rsa-pkcs1">RSASSA-PKCS1-v1_5 (署名用)</option>
-                  <option value="ecdsa">ECDSA (楕円曲線署名)</option>
-                  <option value="ecdh">ECDH (鍵共有)</option>
-                  <option value="aes-gcm">AES-GCM (共通鍵)</option>
+                  <option value="ecdsa">ECDSA</option>
+                  <option value="ecdh">ECDH</option>
+                  <option value="aes-gcm">AES-GCM</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  メモ / 用途 (任意)
+                  メモ
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="鍵の用途、作成者、有効期限などの備考"
+                  placeholder="用途や備考"
                   value={newMemo}
                   onChange={(e) => setNewMemo(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-slate-100 focus:outline-none focus:border-indigo-500"
@@ -862,7 +858,7 @@ export const KeyVaultManager: React.FC<Props> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  公開鍵 PEM (-----BEGIN PUBLIC KEY-----...)
+                  公開鍵 PEM
                 </label>
                 <textarea
                   rows={3}
@@ -875,7 +871,7 @@ export const KeyVaultManager: React.FC<Props> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  秘密鍵 PEM (-----BEGIN PRIVATE KEY-----...)
+                  秘密鍵 PEM
                 </label>
                 <textarea
                   rows={3}

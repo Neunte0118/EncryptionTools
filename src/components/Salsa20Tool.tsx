@@ -10,17 +10,11 @@ import { FeatureLibraryBadge } from './FeatureLibraryBadge';
 import {
   Lock,
   Unlock,
-  Key,
   Copy,
   Check,
-  FileText,
-  Radio,
   Eye,
   EyeOff,
   Sparkles,
-  Download,
-  Shield,
-  Layers,
 } from 'lucide-react';
 import { hexToBuffer } from '../utils/cryptoUtils';
 
@@ -130,7 +124,7 @@ export const Salsa20Tool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }
                 </span>
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Daniel J. Bernstein 氏設計の高速ストリーム暗号および libsodium CryptoBox 互換の AEAD 認証暗号
+                Salsa20 / XSalsa20 / NaCl crypto_secretbox 互換のストリーム・AEAD暗号
               </p>
             </div>
           </div>
@@ -282,9 +276,6 @@ export const Salsa20Tool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                   </button>
                 </div>
-                <span className="text-[10px] text-slate-500 block mt-1">
-                  ※ PBKDF2-SHA256 (100,000回ストレッチング) により 256bit 鍵を安全に導出します。
-                </span>
               </div>
             ) : (
               <div className="space-y-2">
@@ -353,7 +344,7 @@ export const Salsa20Tool: React.FC<Props> = ({ vault, onNavigateToKeyGenerator }
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
               <h3 className="text-xs font-semibold text-slate-200">
-                {action === 'encrypt' ? '暗号化結果 (JSON エンベロープ)' : '復号された平文'}
+                {action === 'encrypt' ? '暗号化結果 (JSON)' : '復号された平文'}
               </h3>
               {outputText && (
                 <button

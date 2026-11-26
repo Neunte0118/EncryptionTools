@@ -20,7 +20,6 @@ import {
   Check,
   Download,
   Upload,
-  FileText,
   FileCode,
   Tag,
   ShieldAlert,

@@ -280,9 +280,9 @@ export const AesTool: React.FC<Props> = ({
       } else {
         let decrypted: { filename: string; fileData: ArrayBuffer };
 
-        // Auto-detect OpenSSL Salted__ binary header from Linux/PowerShell
+        // Auto-detect OpenSSL Salted__ binary header
         if (isOpenSslEnc(selectedFile.buffer)) {
-          if (!password.trim()) throw new Error('Linux / PowerShell (OpenSSL) 形式の暗号化ファイルです。パスワードを入力してください。');
+          if (!password.trim()) throw new Error('OpenSSL (Salted__) 形式の暗号化ファイルです。パスワードを入力してください。');
           const decBytes = await decryptOpenSslAes(selectedFile.buffer, password.trim(), aesKeyLength, iterations);
           const baseName = selectedFile.name.endsWith('.enc') ? selectedFile.name.slice(0, -4) : `decrypted_${selectedFile.name}`;
           decrypted = {
@@ -334,7 +334,7 @@ export const AesTool: React.FC<Props> = ({
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Linux (OpenSSL CLI) および Windows PowerShell との 100% 相互互換（Salted__ / PBKDF2）に対応
+              OpenSSL 互換 (Salted__ / PBKDF2) および Web Crypto 標準フォーマットに対応
             </p>
           </div>
         </div>
@@ -420,7 +420,7 @@ export const AesTool: React.FC<Props> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Sliders className="w-4 h-4 text-indigo-400 shrink-0" />
-            <span className="text-xs font-semibold text-slate-200">暗号化形式 (Format)</span>
+            <span className="text-xs font-semibold text-slate-200">暗号化形式</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -437,7 +437,7 @@ export const AesTool: React.FC<Props> = ({
               }`}
             >
               <Terminal className="w-3.5 h-3.5" />
-              <span>Linux / PowerShell 互換 (Salted__ / PBKDF2)</span>
+              <span>OpenSSL 互換 (Salted__ / PBKDF2)</span>
             </button>
             <button
               type="button"
@@ -461,7 +461,7 @@ export const AesTool: React.FC<Props> = ({
             </label>
             {useOpenSslFormat ? (
               <div className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-emerald-400 font-mono">
-                CBC (PKCS#7パディング - OpenSSL標準)
+                CBC (PKCS#7パディング)
               </div>
             ) : (
               <select
@@ -469,9 +469,9 @@ export const AesTool: React.FC<Props> = ({
                 onChange={(e) => setAesMode(e.target.value as AesCipherMode)}
                 className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-indigo-300 font-mono focus:outline-none focus:border-indigo-500"
               >
-                <option value="AES-GCM">AES-GCM (AEAD 認証暗号)</option>
+                <option value="AES-GCM">AES-GCM (AEAD)</option>
                 <option value="AES-CBC">AES-CBC (PKCS#7)</option>
-                <option value="AES-CTR">AES-CTR (カウンタモード)</option>
+                <option value="AES-CTR">AES-CTR</option>
               </select>
             )}
           </div>
@@ -479,23 +479,23 @@ export const AesTool: React.FC<Props> = ({
           {/* Key Length */}
           <div>
             <label className="text-xs font-semibold text-slate-300 block mb-1.5">
-              鍵長 (Key Length)
+              鍵長
             </label>
             <select
               value={aesKeyLength}
               onChange={(e) => setAesKeyLength(Number(e.target.value) as 128 | 192 | 256)}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-indigo-300 font-mono focus:outline-none focus:border-indigo-500"
             >
-              <option value="256">AES-256 (256 bit / 最高強度)</option>
-              <option value="192">AES-192 (192 bit / 標準)</option>
-              <option value="128">AES-128 (128 bit / 軽量)</option>
+              <option value="256">AES-256 (最高強度)</option>
+              <option value="192">AES-192 (標準)</option>
+              <option value="128">AES-128 (軽量)</option>
             </select>
           </div>
 
           {/* PBKDF2 Iterations */}
           <div>
             <label className="text-xs font-semibold text-slate-300 block mb-1.5">
-              PBKDF2 ハッシュ反復回数
+              PBKDF2 反復回数
             </label>
             <select
               value={iterations}
@@ -503,9 +503,9 @@ export const AesTool: React.FC<Props> = ({
               disabled={!useOpenSslFormat && keyInputType !== 'password'}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-indigo-300 font-mono focus:outline-none focus:border-indigo-500 disabled:opacity-50"
             >
-              <option value="100000">100,000回 (OpenSSL 3.x デフォルト推奨)</option>
-              <option value="10000">10,000回 (OpenSSL 1.1.1 互換)</option>
-              <option value="200000">200,000回 (高セキュリティ)</option>
+              <option value="100000">100,000回 (推奨)</option>
+              <option value="10000">10,000回 (互換)</option>
+              <option value="200000">200,000回 (高負荷)</option>
             </select>
           </div>
         </div>
@@ -567,7 +567,7 @@ export const AesTool: React.FC<Props> = ({
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="パスワードを入力（Linux / PowerShell の -pass pass: と同一）"
+              placeholder="パスワードを入力"
               className="flex-1 px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 text-xs focus:outline-none focus:border-indigo-500 font-mono"
             />
             <FileLoaderButton
@@ -670,7 +670,7 @@ export const AesTool: React.FC<Props> = ({
               placeholder={
                 action === 'encrypt'
                   ? '暗号化するテキストを入力'
-                  : 'Base64 暗号文を貼り付け (Linux OpenSSLの出力 U2FsdGVkX1... も自動検出してそのまま復号できます)'
+                  : 'Base64 暗号文を入力 (OpenSSL U2FsdGVkX1... も自動対応)'
               }
               className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 text-xs focus:outline-none focus:border-indigo-500 font-mono"
             />
@@ -779,7 +779,7 @@ export const AesTool: React.FC<Props> = ({
             <label className="text-xs font-bold text-slate-300">
               {action === 'encrypt'
                 ? '暗号化するファイル'
-                : '復号する暗号化ファイル (Linux / PowerShell で openssl enc 暗号化した .enc も自動対応)'}
+                : '復号する暗号化ファイル (.enc / OpenSSL Salted__ 自動対応)'}
             </label>
             <input
               ref={fileInputRef}

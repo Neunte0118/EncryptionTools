@@ -42,6 +42,10 @@ import { RingSignatureTool } from './components/RingSignatureTool';
 import { FheTool } from './components/FheTool';
 import { AbeTool } from './components/AbeTool';
 import { AutoDecryptorTool } from './components/AutoDecryptorTool';
+import { Argon2KdfTool } from './components/Argon2KdfTool';
+import { BlsSignatureTool } from './components/BlsSignatureTool';
+import { ClassicalCipherTool } from './components/ClassicalCipherTool';
+import { JoseJwtTool } from './components/JoseJwtTool';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { TechnicalSpecsModal } from './components/TechnicalSpecsModal';
@@ -73,6 +77,8 @@ import {
   Sparkles,
   Layers,
   CreditCard,
+  ScrollText,
+  FileCode2,
 } from 'lucide-react';
 
 export type Category = 'vault' | 'crypto' | 'share' | 'file';
@@ -81,6 +87,7 @@ export type Tab =
   | 'auto-decrypt'
   | 'vault'
   | 'two-factor'
+  | 'kdf'
   | 'generator'
   | 'random'
   | 'aes'
@@ -88,6 +95,7 @@ export type Tab =
   | 'salsa'
   | 'blowfish'
   | 'fpe'
+  | 'classical'
   | 'rsa'
   | 'ecdh'
   | 'pqc'
@@ -106,7 +114,9 @@ export type Tab =
   | 'hashes'
   | 'binary-studio'
   | 'signatures'
+  | 'bls'
   | 'ring-signature'
+  | 'jose'
   | 'action-pipeline';
 
 export interface ToolItem {
@@ -290,6 +300,7 @@ export default function App() {
     // 鍵管理
     { id: 'vault', title: '暗号化鍵保管庫', icon: FolderKey, category: 'vault', badge: vault.keys.length > 0 ? vault.keys.length : undefined },
     { id: 'two-factor', title: '2要素認証管理', icon: KeyRound, category: 'vault' },
+    { id: 'kdf', title: 'Argon2id / KDF 導出', icon: KeyRound, category: 'vault' },
     { id: 'generator', title: '暗号鍵生成', icon: PlusCircle, category: 'vault' },
     { id: 'random', title: '暗号論的擬似乱数生成', icon: Dices, category: 'vault' },
 
@@ -300,6 +311,7 @@ export default function App() {
     { id: 'salsa', title: 'Salsa20 / XSalsa20', icon: Lock, category: 'crypto' },
     { id: 'blowfish', title: 'Blowfish 暗号', icon: Lock, category: 'crypto' },
     { id: 'fpe', title: 'フォーマット維持暗号 (FF1)', icon: CreditCard, category: 'crypto' },
+    { id: 'classical', title: '古典暗号スタジオ', icon: ScrollText, category: 'crypto' },
     { id: 'rsa', title: 'RSA-OAEP', icon: Lock, category: 'crypto' },
     { id: 'ecdh', title: 'ECDH 鍵共有', icon: Lock, category: 'crypto' },
     { id: 'pqc', title: '耐量子暗号', icon: Atom, category: 'crypto' },
@@ -322,7 +334,9 @@ export default function App() {
     { id: 'hashes', title: '暗号学的ハッシュ', icon: Hash, category: 'file' },
     { id: 'binary-studio', title: 'バイナリ・基数変換', icon: Binary, category: 'file' },
     { id: 'signatures', title: '電子署名', icon: FileSignature, category: 'file' },
+    { id: 'bls', title: 'BLS 署名 (BLS12-381)', icon: FileSignature, category: 'file' },
     { id: 'ring-signature', title: 'リング署名', icon: Users, category: 'file' },
+    { id: 'jose', title: 'JWS / JWE / JWT', icon: FileCode2, category: 'file' },
     { id: 'action-pipeline', title: '一括実行パイプライン', icon: Zap, category: 'file' },
   ];
 
@@ -667,6 +681,14 @@ export default function App() {
               onNavigateToKeyGenerator={() => handleSelectTab('generator')}
             />
           )}
+          {activeTab === 'bls' && (
+            <BlsSignatureTool vault={vault} onVaultChange={handleVaultChange} />
+          )}
+          {activeTab === 'jose' && <JoseJwtTool vault={vault} />}
+          {activeTab === 'kdf' && (
+            <Argon2KdfTool vault={vault} onVaultChange={handleVaultChange} />
+          )}
+          {activeTab === 'classical' && <ClassicalCipherTool />}
           {activeTab === 'action-pipeline' && <ActionPipelinesTool vault={vault} />}
         </main>
       </div>

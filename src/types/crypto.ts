@@ -23,7 +23,8 @@ export type KeyType =
   | 'hmac'
   | 'salsa20'
   | 'blowfish'
-  | 'ff1';
+  | 'ff1'
+  | 'bls';
 
 export interface KeyVaultItem {
   id: string;

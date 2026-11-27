@@ -158,6 +158,38 @@ export const TECHNICAL_SPECS: FeatureSpec[] = [
     networkDetails: '通信なし (ブラウザ内ローカル処理)',
     description: 'ポリシー制御暗号化、暗号化状態での加算集計、匿名リング署名。',
   },
+  {
+    category: '鍵管理',
+    name: 'Argon2id / scrypt / PBKDF2 鍵導出',
+    library: '@noble/hashes (argon2 / scrypt) / ブラウザ標準 Web Crypto API',
+    hasNetwork: false,
+    networkDetails: '通信なし (ブラウザ内ローカル処理)',
+    description: 'RFC 9106 準拠 Argon2id/i/d、scrypt、PBKDF2 によるパスワード鍵導出および PHC 文字列照合。',
+  },
+  {
+    category: '署名・検証',
+    name: 'BLS 署名 (BLS12-381)',
+    library: '@noble/curves (bls12-381)',
+    hasNetwork: false,
+    networkDetails: '通信なし (ブラウザ内ローカル処理)',
+    description: 'ペアリング暗号に基づく BLS12-381 署名生成、複数署名の単一署名集約、一括検証。',
+  },
+  {
+    category: '署名・検証',
+    name: 'JWS / JWE / JWT',
+    library: 'jose (Web Crypto API 準拠)',
+    hasNetwork: false,
+    networkDetails: '通信なし (ブラウザ内ローカル処理)',
+    description: 'JWT / JWS / JWE のデコード解析、Compact 署名・検証および JWE 暗号化・復号。',
+  },
+  {
+    category: '古典暗号',
+    name: '古典暗号スタジオ',
+    library: 'なし (ピュア TypeScript 実装)',
+    hasNetwork: false,
+    networkDetails: '通信なし (ブラウザ内ローカル処理)',
+    description: 'シーザー暗号（総当たり解読付き）、ヴィジュネル暗号、アフィン暗号、アトバシュ、ROT13/47、レールフェンス、プレイフェア暗号。',
+  },
 ];
 
 export const TechnicalSpecsModal: React.FC<Props> = ({ isOpen, onClose }) => {

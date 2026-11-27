@@ -481,6 +481,7 @@ export const KeyVaultManager: React.FC<Props> = ({
             <option value="ed25519">Ed25519 署名</option>
             <option value="x25519">X25519 鍵交換</option>
             <option value="secp256k1">secp256k1</option>
+            <option value="bls">BLS12-381 署名</option>
           </optgroup>
           <optgroup label="共通鍵暗号">
             <option value="aes-gcm">AES-GCM</option>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   computeEcdhSharedSecret,
   aesEncryptAdvanced,
@@ -23,10 +23,12 @@ import {
   CheckCircle2,
   Lock,
   Unlock,
-  ArrowRight,
-  ShieldCheck,
   Zap,
   AlertCircle,
+  FileText,
+  FileLock,
+  Upload,
+  Download,
 } from 'lucide-react';
 
 export type EcdhCurveType = 'P-256' | 'P-384' | 'P-521' | 'X25519' | 'secp256k1';
@@ -60,11 +62,24 @@ export const EcdhTool: React.FC<Props> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Message encryption with shared secret
+  // Message / File encryption with shared secret
   const [msgAction, setMsgAction] = useState<'encrypt' | 'decrypt'>('encrypt');
+  const [msgTargetType, setMsgTargetType] = useState<'text' | 'file'>('text');
   const [cipherType, setCipherType] = useState<'AES-GCM' | 'AES-CBC'>('AES-GCM');
   const [messageInput, setMessageInput] = useState('');
   const [messageOutput, setMessageOutput] = useState('');
+  const [ecdhFile, setEcdhFile] = useState<{
+    name: string;
+    size: number;
+    mimeType: string;
+    buffer: ArrayBuffer;
+  } | null>(null);
+  const [ecdhFileResult, setEcdhFileResult] = useState<{
+    filename: string;
+    size: number;
+    downloadUrl: string;
+  } | null>(null);
+  const ecdhFileInputRef = useRef<HTMLInputElement>(null);
   const [msgError, setMsgError] = useState('');
 
   const ecdhVaultKeys = vault.keys.filter(
@@ -147,32 +162,129 @@ export const EcdhTool: React.FC<Props> = ({
     }
   };
 
+  const handleEcdhFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setEcdhFile({
+        name: file.name,
+        size: file.size,
+        mimeType: file.type || 'application/octet-stream',
+        buffer: ev.target?.result as ArrayBuffer,
+      });
+      setEcdhFileResult(null);
+      setMsgError('');
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  };
+
   const handleMessageAction = async () => {
     setMsgError('');
     setMessageOutput('');
+    setEcdhFileResult(null);
+
     if (!derivedKeyBase64) {
-      setMsgError('共有鍵が導出されていません。先にステップ1で共有秘密を計算してください');
+      setMsgError('共有鍵が導出されていません。先に共有秘密を計算してください');
       return;
     }
-    if (!messageInput.trim()) {
+
+    if (msgTargetType === 'text' && !messageInput.trim()) {
       setMsgError('メッセージを入力してください');
+      return;
+    }
+
+    if (msgTargetType === 'file' && !ecdhFile) {
+      setMsgError('ファイルを選択してください');
       return;
     }
 
     try {
       const rawKeyBuffer = base64ToBuffer(derivedKeyBase64);
-      if (msgAction === 'encrypt') {
-        const plainBuf = stringToBuffer(messageInput);
-        const enc = await aesEncryptAdvanced(rawKeyBuffer, plainBuf, cipherType);
-        setMessageOutput(enc.combinedBase64);
-      } else {
-        const cipherBuf = base64ToBuffer(messageInput.trim());
-        const dec = await aesDecryptAdvanced(rawKeyBuffer, cipherBuf, cipherType);
-        setMessageOutput(bufferToString(dec));
+
+      if (msgTargetType === 'text') {
+        if (msgAction === 'encrypt') {
+          const plainBuf = stringToBuffer(messageInput);
+          const enc = await aesEncryptAdvanced(rawKeyBuffer, plainBuf, cipherType);
+          setMessageOutput(enc.combinedBase64);
+        } else {
+          const cipherBuf = base64ToBuffer(messageInput.trim());
+          const dec = await aesDecryptAdvanced(rawKeyBuffer, cipherBuf, cipherType);
+          setMessageOutput(bufferToString(dec));
+        }
+      } else if (ecdhFile) {
+        if (msgAction === 'encrypt') {
+          const metaBytes = new TextEncoder().encode(
+            JSON.stringify({ filename: ecdhFile.name, mimeType: ecdhFile.mimeType })
+          );
+          const fileBytes = new Uint8Array(ecdhFile.buffer);
+          const payload = new Uint8Array(4 + 4 + metaBytes.length + fileBytes.length);
+          payload.set([0x45, 0x43, 0x44, 0x46], 0); // "ECDF"
+          new DataView(payload.buffer).setUint32(4, metaBytes.length, false);
+          payload.set(metaBytes, 8);
+          payload.set(fileBytes, 8 + metaBytes.length);
+
+          const enc = await aesEncryptAdvanced(rawKeyBuffer, payload.buffer, cipherType);
+          const encryptedBuf = base64ToBuffer(enc.combinedBase64);
+          const copy = new Uint8Array(encryptedBuf.byteLength);
+          copy.set(new Uint8Array(encryptedBuf));
+          const blob = new Blob([copy], { type: 'application/octet-stream' });
+          setEcdhFileResult({
+            filename: `${ecdhFile.name}.ecdh.enc`,
+            size: encryptedBuf.byteLength,
+            downloadUrl: URL.createObjectURL(blob),
+          });
+        } else {
+          const decBuf = await aesDecryptAdvanced(rawKeyBuffer, ecdhFile.buffer, cipherType);
+          const decBytes = new Uint8Array(decBuf);
+          const isMagic =
+            decBytes.length > 8 &&
+            decBytes[0] === 0x45 &&
+            decBytes[1] === 0x43 &&
+            decBytes[2] === 0x44 &&
+            decBytes[3] === 0x46;
+
+          let outBytes: Uint8Array = decBytes;
+          let outFilename = ecdhFile.name.replace(/\.ecdh\.enc$/i, '') || 'decrypted.bin';
+          let outMime = 'application/octet-stream';
+
+          if (isMagic) {
+            const metaLen = new DataView(decBuf, 4, 4).getUint32(0, false);
+            if (metaLen > 0 && 8 + metaLen <= decBytes.length) {
+              const meta = JSON.parse(new TextDecoder().decode(decBytes.subarray(8, 8 + metaLen)));
+              outFilename = meta.filename || outFilename;
+              outMime = meta.mimeType || outMime;
+              outBytes = decBytes.subarray(8 + metaLen);
+            }
+          }
+
+          const copy = new Uint8Array(outBytes.length);
+          copy.set(outBytes);
+          const blob = new Blob([copy], { type: outMime });
+          setEcdhFileResult({
+            filename: outFilename,
+            size: outBytes.byteLength,
+            downloadUrl: URL.createObjectURL(blob),
+          });
+        }
       }
     } catch (e: any) {
       setMsgError(`処理エラー: ${e.message}`);
     }
+  };
+
+  const handleDownloadMessageOutput = () => {
+    if (!messageOutput) return;
+    const blob = new Blob([messageOutput], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = msgAction === 'encrypt' ? `ecdh_encrypted_${Date.now()}.txt` : `ecdh_decrypted_${Date.now()}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -409,9 +521,9 @@ export const EcdhTool: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-indigo-400" />
-                <span>導出鍵によるメッセージ暗号化 / 復号</span>
+                <span>導出鍵による暗号化 / 復号</span>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={cipherType}
                   onChange={(e) => setCipherType(e.target.value as any)}
@@ -423,7 +535,39 @@ export const EcdhTool: React.FC<Props> = ({
                 <div className="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[11px]">
                   <button
                     type="button"
-                    onClick={() => setMsgAction('encrypt')}
+                    onClick={() => {
+                      setMsgTargetType('text');
+                      setMsgError('');
+                    }}
+                    className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1 ${
+                      msgTargetType === 'text' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
+                    }`}
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>テキスト</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMsgTargetType('file');
+                      setMsgError('');
+                    }}
+                    className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1 ${
+                      msgTargetType === 'file' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
+                    }`}
+                  >
+                    <FileLock className="w-3 h-3" />
+                    <span>ファイル</span>
+                  </button>
+                </div>
+                <div className="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMsgAction('encrypt');
+                      setMessageOutput('');
+                      setEcdhFileResult(null);
+                    }}
                     className={`px-2.5 py-1 rounded transition-colors ${
                       msgAction === 'encrypt' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
                     }`}
@@ -432,7 +576,11 @@ export const EcdhTool: React.FC<Props> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMsgAction('decrypt')}
+                    onClick={() => {
+                      setMsgAction('decrypt');
+                      setMessageOutput('');
+                      setEcdhFileResult(null);
+                    }}
                     className={`px-2.5 py-1 rounded transition-colors ${
                       msgAction === 'decrypt' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
                     }`}
@@ -443,13 +591,56 @@ export const EcdhTool: React.FC<Props> = ({
               </div>
             </div>
 
-            <textarea
-              rows={3}
-              value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
-              placeholder={msgAction === 'encrypt' ? '暗号化する平文メッセージを入力...' : '復号するBase64暗号文を入力...'}
-              className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
-            />
+            {msgTargetType === 'text' ? (
+              <div className="space-y-1.5">
+                <div className="flex justify-end">
+                  <FileLoaderButton
+                    mode="text"
+                    label="テキスト読込"
+                    onFileLoaded={(content) => setMessageInput(content)}
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  placeholder={msgAction === 'encrypt' ? '暗号化する平文メッセージを入力...' : '復号するBase64暗号文を入力...'}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            ) : (
+              <div>
+                <input
+                  ref={ecdhFileInputRef}
+                  type="file"
+                  onChange={handleEcdhFileChange}
+                  className="hidden"
+                />
+                <div
+                  onClick={() => ecdhFileInputRef.current?.click()}
+                  className="border-2 border-dashed border-slate-800 hover:border-indigo-500/50 bg-slate-900 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                >
+                  <Upload className="w-7 h-7 text-slate-500 mx-auto mb-2" />
+                  {ecdhFile ? (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-200">{ecdhFile.name}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
+                        {(ecdhFile.size / 1024).toFixed(1)} KB ({ecdhFile.size.toLocaleString()} bytes)
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="text-xs text-slate-300 font-medium">
+                        {msgAction === 'encrypt' ? '暗号化するファイルを選択' : '復号する .ecdh.enc ファイルを選択'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1">
+                        ECDH で共有した共通鍵を用いて任意のバイナリファイルを保護
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             <button
               type="button"
@@ -457,7 +648,15 @@ export const EcdhTool: React.FC<Props> = ({
               className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors"
             >
               {msgAction === 'encrypt' ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-              <span>{msgAction === 'encrypt' ? '導出鍵で暗号化' : '導出鍵で復号'}</span>
+              <span>
+                {msgTargetType === 'file'
+                  ? msgAction === 'encrypt'
+                    ? '導出鍵でファイルを暗号化'
+                    : '導出鍵でファイルを復号'
+                  : msgAction === 'encrypt'
+                  ? '導出鍵で暗号化'
+                  : '導出鍵で復号'}
+              </span>
             </button>
 
             {msgError && (
@@ -466,22 +665,54 @@ export const EcdhTool: React.FC<Props> = ({
               </div>
             )}
 
-            {messageOutput && (
+            {msgTargetType === 'text' && messageOutput && (
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-emerald-400">処理結果:</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(messageOutput, 'msg-out')}
-                    className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs flex items-center gap-1"
-                  >
-                    {copiedId === 'msg-out' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                    <span>コピー</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(messageOutput, 'msg-out')}
+                      className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs flex items-center gap-1"
+                    >
+                      {copiedId === 'msg-out' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      <span>コピー</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadMessageOutput}
+                      className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs flex items-center gap-1"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>保存</span>
+                    </button>
+                  </div>
                 </div>
                 <pre className="text-xs font-mono p-2.5 bg-slate-900 border border-slate-800 rounded-lg text-slate-200 select-all whitespace-pre-wrap break-all">
                   {messageOutput}
                 </pre>
+              </div>
+            )}
+
+            {msgTargetType === 'file' && ecdhFileResult && (
+              <div className="p-3 bg-slate-900 border border-emerald-700/50 rounded-lg flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-100 truncate">{ecdhFileResult.filename}</div>
+                    <div className="text-[11px] text-slate-400 font-mono">
+                      {(ecdhFileResult.size / 1024).toFixed(1)} KB
+                    </div>
+                  </div>
+                </div>
+                <a
+                  href={ecdhFileResult.downloadUrl}
+                  download={ecdhFileResult.filename}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>ダウンロード</span>
+                </a>
               </div>
             )}
           </div>

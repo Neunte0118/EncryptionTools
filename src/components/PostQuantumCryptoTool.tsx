@@ -82,7 +82,14 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
 
   // DSA Sign / Verify
   const [dsaAction, setDsaAction] = useState<'sign' | 'verify'>('sign');
+  const [dsaTargetType, setDsaTargetType] = useState<'text' | 'file'>('text');
   const [dsaMessage, setDsaMessage] = useState('');
+  const [dsaFile, setDsaFile] = useState<{
+    name: string;
+    size: number;
+    bytes: Uint8Array;
+  } | null>(null);
+  const dsaFileInputRef = useRef<HTMLInputElement>(null);
   const [dsaSignatureHex, setDsaSignatureHex] = useState('');
   const [dsaVerifyResult, setDsaVerifyResult] = useState<boolean | null>(null);
   const [dsaError, setDsaError] = useState('');
@@ -222,6 +229,24 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
     }
   };
 
+  const handleDsaFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const buf = ev.target?.result as ArrayBuffer;
+      setDsaFile({
+        name: file.name,
+        size: file.size,
+        bytes: new Uint8Array(buf),
+      });
+      setDsaError('');
+      setDsaVerifyResult(null);
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  };
+
   // ML-DSA Sign
   const handleDsaSign = () => {
     setDsaError('');
@@ -230,14 +255,20 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
       setDsaError('署名に使用するML-DSA秘密鍵 Hex を指定してください');
       return;
     }
-    if (!dsaMessage.trim()) {
+    if (dsaTargetType === 'text' && !dsaMessage.trim()) {
       setDsaError('署名対象のメッセージを入力してください');
+      return;
+    }
+    if (dsaTargetType === 'file' && !dsaFile) {
+      setDsaError('署名対象のファイルを選択してください');
       return;
     }
 
     try {
-      const encoder = new TextEncoder();
-      const msgBytes = encoder.encode(dsaMessage.trim());
+      const msgBytes =
+        dsaTargetType === 'file' && dsaFile
+          ? dsaFile.bytes
+          : new TextEncoder().encode(dsaMessage.trim());
       const res = mlDsaSign(msgBytes, dsaSecKeyHex.trim(), dsaLevel);
       setDsaSignatureHex(res.signatureHex);
     } catch (e: any) {
@@ -257,19 +288,39 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
       setDsaError('検証する署名Hexを入力してください');
       return;
     }
-    if (!dsaMessage.trim()) {
+    if (dsaTargetType === 'text' && !dsaMessage.trim()) {
       setDsaError('検証対象の元メッセージを入力してください');
+      return;
+    }
+    if (dsaTargetType === 'file' && !dsaFile) {
+      setDsaError('検証対象の元ファイルを選択してください');
       return;
     }
 
     try {
-      const encoder = new TextEncoder();
-      const msgBytes = encoder.encode(dsaMessage.trim());
+      const msgBytes =
+        dsaTargetType === 'file' && dsaFile
+          ? dsaFile.bytes
+          : new TextEncoder().encode(dsaMessage.trim());
       const isValid = mlDsaVerify(dsaSignatureHex.trim(), msgBytes, dsaPubKeyHex.trim(), dsaLevel);
       setDsaVerifyResult(isValid);
     } catch (e: any) {
       setDsaError(`署名検証エラー: ${e.message}`);
     }
+  };
+
+  const handleDownloadDsaSignature = () => {
+    if (!dsaSignatureHex) return;
+    const blob = new Blob([dsaSignatureHex], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const baseName = dsaTargetType === 'file' && dsaFile ? dsaFile.name : 'message';
+    a.download = `${baseName}.mldsa.sig`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -821,8 +872,8 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Action Toggle */}
-          <div className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl p-3">
+          {/* Action & Target Switchers */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3">
             <div className="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-semibold">
               <button
                 type="button"
@@ -851,30 +902,106 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                 <span>署名検証</span>
               </button>
             </div>
+
+            <div className="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setDsaTargetType('text');
+                  setDsaVerifyResult(null);
+                  setDsaError('');
+                }}
+                className={`px-3 py-1.5 rounded transition-colors flex items-center gap-1.5 ${
+                  dsaTargetType === 'text' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>テキスト</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDsaTargetType('file');
+                  setDsaVerifyResult(null);
+                  setDsaError('');
+                }}
+                className={`px-3 py-1.5 rounded transition-colors flex items-center gap-1.5 ${
+                  dsaTargetType === 'file' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <FileLock className="w-3.5 h-3.5" />
+                <span>ファイル</span>
+              </button>
+            </div>
           </div>
 
-          {/* Message Input */}
+          {/* Message / File Input */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-300">
-                署名 / 検証対象メッセージ
-              </label>
-              <FileLoaderButton
-                label="ファイル読込"
-                onFileLoaded={(content) => setDsaMessage(content)}
-              />
-            </div>
-            <textarea
-              rows={3}
-              value={dsaMessage}
-              onChange={(e) => setDsaMessage(e.target.value)}
-              placeholder="メッセージを入力..."
-              className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 text-xs font-mono focus:outline-none focus:border-indigo-500"
-            />
+            {dsaTargetType === 'text' ? (
+              <>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-300">
+                    署名 / 検証対象メッセージ
+                  </label>
+                  <FileLoaderButton
+                    mode="text"
+                    label="テキスト読込"
+                    onFileLoaded={(content) => setDsaMessage(content)}
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  value={dsaMessage}
+                  onChange={(e) => setDsaMessage(e.target.value)}
+                  placeholder="メッセージを入力..."
+                  className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 text-xs font-mono focus:outline-none focus:border-indigo-500"
+                />
+              </>
+            ) : (
+              <>
+                <label className="block text-xs font-semibold text-slate-300">
+                  署名 / 検証対象ファイル (バイナリ直接署名)
+                </label>
+                <input
+                  ref={dsaFileInputRef}
+                  type="file"
+                  onChange={handleDsaFileChange}
+                  className="hidden"
+                />
+                <div
+                  onClick={() => dsaFileInputRef.current?.click()}
+                  className="border-2 border-dashed border-slate-800 hover:border-indigo-500/50 bg-slate-950 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                >
+                  <Upload className="w-7 h-7 text-slate-500 mx-auto mb-2" />
+                  {dsaFile ? (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-200">{dsaFile.name}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
+                        {(dsaFile.size / 1024).toFixed(1)} KB ({dsaFile.size.toLocaleString()} bytes)
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="text-xs text-slate-300 font-medium">対象ファイルを選択</div>
+                      <div className="text-[11px] text-slate-500 mt-1">
+                        PDF・実行ファイル・アーカイブなど任意のファイルバイト列に直接署名
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
 
             {dsaAction === 'verify' && (
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">検証する署名 Hex</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-300">検証する署名 Hex</label>
+                  <FileLoaderButton
+                    mode="text"
+                    label="署名ファイル読込"
+                    onFileLoaded={(content) => setDsaSignatureHex(content.trim())}
+                  />
+                </div>
                 <textarea
                   rows={3}
                   value={dsaSignatureHex}
@@ -909,14 +1036,24 @@ export const PostQuantumCryptoTool: React.FC<Props> = ({
                   <CheckCircle2 className="w-4 h-4" />
                   <span>生成された耐量子電子署名 (Hex)</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(dsaSignatureHex, 'dsaSig')}
-                  className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1"
-                >
-                  {copiedId === 'dsaSig' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>コピー</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(dsaSignatureHex, 'dsaSig')}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1"
+                  >
+                    {copiedId === 'dsaSig' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>コピー</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadDsaSignature}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>署名保存</span>
+                  </button>
+                </div>
               </div>
               <textarea
                 readOnly

@@ -25,8 +25,13 @@ import {
   Lock,
   Unlock,
   Search,
+  Upload,
+  Download,
+  FileText,
+  File as FileIcon,
 } from 'lucide-react';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
+import { FileLoaderButton } from './FileLoaderButton';
 
 interface Props {
   vault?: KeyVaultFile;
@@ -96,6 +101,8 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
   const [jwsAlg, setJwsAlg] = useState<JwsAlg>('ES256');
   const [jwsSignKey, setJwsSignKey] = useState('');
   const [jwsVerifyKey, setJwsVerifyKey] = useState('');
+  const [jwsTargetType, setJwsTargetType] = useState<'text' | 'file'>('text');
+  const [jwsFile, setJwsFile] = useState<{ name: string; size: number; bytes: Uint8Array } | null>(null);
   const [jwsPayload, setJwsPayload] = useState(
     JSON.stringify({ sub: 'user-1024', scope: 'vault:read', iat: Math.floor(Date.now() / 1000) }, null, 2)
   );
@@ -110,17 +117,21 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
     valid?: boolean;
     msg?: string;
     payload?: string;
+    payloadBytes?: Uint8Array;
     header?: string;
   }>({ checked: false });
 
   // JWE state
   const [jweAlg, setJweAlg] = useState<JweAlg>('RSA-OAEP-256');
   const [jweEnc, setJweEnc] = useState<JweEnc>('A256GCM');
+  const [jweTargetType, setJweTargetType] = useState<'text' | 'file'>('text');
+  const [jweFile, setJweFile] = useState<{ name: string; size: number; bytes: Uint8Array } | null>(null);
   const [jweEncryptKey, setJweEncryptKey] = useState('');
   const [jweDecryptKey, setJweDecryptKey] = useState('');
   const [jwePlaintext, setJwePlaintext] = useState('{"secret":"confidential-token-payload"}');
   const [jweToken, setJweToken] = useState('');
   const [jweDecryptedOut, setJweDecryptedOut] = useState('');
+  const [jweDecryptedBytes, setJweDecryptedBytes] = useState<Uint8Array | null>(null);
 
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -202,20 +213,25 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
       let payloadBytes: Uint8Array;
       let typ: string | undefined;
 
-      try {
-        const obj = JSON.parse(jwsPayload);
-        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
-          typ = 'JWT';
-          const enriched = { ...obj };
-          if (expMinutes > 0 && enriched.exp === undefined) {
-            enriched.exp = Math.floor(Date.now() / 1000) + expMinutes * 60;
+      if (jwsTargetType === 'file') {
+        if (!jwsFile) throw new Error('署名するファイルを選択してください');
+        payloadBytes = jwsFile.bytes;
+      } else {
+        try {
+          const obj = JSON.parse(jwsPayload);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            typ = 'JWT';
+            const enriched = { ...obj };
+            if (expMinutes > 0 && enriched.exp === undefined) {
+              enriched.exp = Math.floor(Date.now() / 1000) + expMinutes * 60;
+            }
+            payloadBytes = new TextEncoder().encode(JSON.stringify(enriched));
+          } else {
+            payloadBytes = new TextEncoder().encode(jwsPayload);
           }
-          payloadBytes = new TextEncoder().encode(JSON.stringify(enriched));
-        } else {
+        } catch {
           payloadBytes = new TextEncoder().encode(jwsPayload);
         }
-      } catch {
-        payloadBytes = new TextEncoder().encode(jwsPayload);
       }
 
       const token = await new CompactSign(payloadBytes)
@@ -242,17 +258,22 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
       const alg = header.alg || jwsAlg;
       const key = await parseKeyMaterial(verifyKeyInput, alg, 'verify');
       const { payload, protectedHeader } = await compactVerify(raw, key);
-      const decodedPayload = new TextDecoder().decode(payload);
-      let formattedPayload = decodedPayload;
+      let formattedPayload = '';
       let claimMsg = '';
       try {
-        const obj = JSON.parse(decodedPayload);
-        formattedPayload = JSON.stringify(obj, null, 2);
-        if (typeof obj.exp === 'number' && obj.exp * 1000 < Date.now()) {
-          claimMsg = ' (注意: 署名は有効ですが exp 有効期限が切れています)';
+        const decodedPayload = new TextDecoder('utf-8', { fatal: true }).decode(payload);
+        formattedPayload = decodedPayload;
+        try {
+          const obj = JSON.parse(decodedPayload);
+          formattedPayload = JSON.stringify(obj, null, 2);
+          if (typeof obj.exp === 'number' && obj.exp * 1000 < Date.now()) {
+            claimMsg = ' (注意: 署名は有効ですが exp 有効期限が切れています)';
+          }
+        } catch {
+          // plain UTF-8
         }
       } catch {
-        // non-JSON
+        formattedPayload = `[バイナリデータ: ${payload.length.toLocaleString()} bytes]`;
       }
 
       setVerifyStatus({
@@ -260,6 +281,7 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
         valid: true,
         msg: `署名検証成功 (${protectedHeader.alg})${claimMsg}`,
         payload: formattedPayload,
+        payloadBytes: payload,
         header: JSON.stringify(protectedHeader, null, 2),
       });
     } catch (err: any) {
@@ -295,7 +317,14 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
     setError('');
     try {
       const key = await parseKeyMaterial(jweEncryptKey, jweAlg, 'encrypt');
-      const token = await new CompactEncrypt(new TextEncoder().encode(jwePlaintext))
+      const plainBytes =
+        jweTargetType === 'file'
+          ? (() => {
+              if (!jweFile) throw new Error('暗号化するファイルを選択してください');
+              return jweFile.bytes;
+            })()
+          : new TextEncoder().encode(jwePlaintext);
+      const token = await new CompactEncrypt(plainBytes)
         .setProtectedHeader({ alg: jweAlg, enc: jweEnc })
         .encrypt(key);
       setJweToken(token);
@@ -308,15 +337,40 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
   const handleDecryptJwe = async () => {
     setError('');
     setJweDecryptedOut('');
+    setJweDecryptedBytes(null);
     try {
       const header = decodeProtectedHeader(jweToken.trim());
       const alg = header.alg || jweAlg;
       const key = await parseKeyMaterial(jweDecryptKey, alg, 'decrypt');
       const { plaintext } = await compactDecrypt(jweToken.trim(), key);
-      setJweDecryptedOut(new TextDecoder().decode(plaintext));
+      setJweDecryptedBytes(plaintext);
+      try {
+        setJweDecryptedOut(new TextDecoder('utf-8', { fatal: true }).decode(plaintext));
+      } catch {
+        setJweDecryptedOut(`[バイナリデータ: ${plaintext.length.toLocaleString()} bytes]`);
+      }
     } catch (err: any) {
       setError(err?.message || 'JWE 復号に失敗しました');
     }
+  };
+
+  const handleDownloadBytes = (data: Uint8Array | string, filename: string) => {
+    const content = typeof data === 'string' ? data : (() => {
+      const copy = new Uint8Array(data.length);
+      copy.set(data);
+      return copy;
+    })();
+    const blob = new Blob([content], {
+      type: typeof data === 'string' ? 'text/plain;charset=utf-8' : 'application/octet-stream',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleCopy = (val: string, id: string) => {
@@ -381,9 +435,16 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
       {/* Tab 1: Inspect */}
       {activeTab === 'inspect' && (
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-slate-200">
-            <Search className="w-4 h-4 text-indigo-400" />
-            <span>JWT / JWS / JWE コンパクトシリアライゼーション解析</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold text-slate-200">
+              <Search className="w-4 h-4 text-indigo-400" />
+              <span>JWT / JWS / JWE コンパクトシリアライゼーション解析</span>
+            </div>
+            <FileLoaderButton
+              mode="text"
+              label="ファイル読込"
+              onFileLoaded={(content) => setInspectToken(content.trim())}
+            />
           </div>
 
           <textarea
@@ -526,7 +587,14 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="block text-slate-400">署名鍵 (PKCS#8 PEM / JWK / HMACシークレット)</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-slate-400">署名鍵 (PKCS#8 PEM / JWK / HMAC)</label>
+                <FileLoaderButton
+                  mode="text"
+                  label="鍵ファイル読込"
+                  onFileLoaded={(content) => setJwsSignKey(content.trim())}
+                />
+              </div>
               <textarea
                 rows={6}
                 value={jwsSignKey}
@@ -535,14 +603,62 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-amber-300 focus:outline-none focus:border-indigo-500"
               />
             </div>
-            <div className="space-y-1">
-              <label className="block text-slate-400">ペイロード (JSON または任意テキスト)</label>
-              <textarea
-                rows={6}
-                value={jwsPayload}
-                onChange={(e) => setJwsPayload(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
-              />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-slate-400">ペイロード</label>
+                <div className="flex rounded bg-slate-950 p-0.5 border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setJwsTargetType('text')}
+                    className={`px-2 py-0.5 rounded flex items-center gap-1 ${
+                      jwsTargetType === 'text' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
+                    }`}
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>JSON / テキスト</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setJwsTargetType('file')}
+                    className={`px-2 py-0.5 rounded flex items-center gap-1 ${
+                      jwsTargetType === 'file' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
+                    }`}
+                  >
+                    <FileIcon className="w-3 h-3" />
+                    <span>ファイル</span>
+                  </button>
+                </div>
+              </div>
+              {jwsTargetType === 'text' ? (
+                <textarea
+                  rows={6}
+                  value={jwsPayload}
+                  onChange={(e) => setJwsPayload(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                />
+              ) : (
+                <label className="flex flex-col items-center justify-center h-[138px] border-2 border-dashed border-slate-800 hover:border-indigo-500/60 bg-slate-950 rounded-lg cursor-pointer p-4">
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const buf = await f.arrayBuffer();
+                      setJwsFile({ name: f.name, size: f.size, bytes: new Uint8Array(buf) });
+                    }}
+                  />
+                  <Upload className="w-5 h-5 text-slate-400 mb-1.5" />
+                  {jwsFile ? (
+                    <div className="text-center">
+                      <div className="font-semibold text-indigo-300">{jwsFile.name}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">{jwsFile.size.toLocaleString()} bytes</div>
+                    </div>
+                  ) : (
+                    <span className="text-slate-400">任意のファイルを JWS ペイロードとして選択</span>
+                  )}
+                </label>
+              )}
             </div>
           </div>
 
@@ -558,14 +674,24 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
             <div className="space-y-1.5 pt-2">
               <div className="flex items-center justify-between text-slate-400">
                 <span>生成された JWS / JWT Compact トークン</span>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(generatedJws, 'jwsOut')}
-                  className="flex items-center gap-1 text-slate-300 hover:text-white"
-                >
-                  {copiedId === 'jwsOut' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>コピー</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBytes(generatedJws, `${jwsTargetType === 'file' && jwsFile ? jwsFile.name : 'token'}.jws`)}
+                    className="flex items-center gap-1 text-slate-300 hover:text-white"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>保存</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(generatedJws, 'jwsOut')}
+                    className="flex items-center gap-1 text-slate-300 hover:text-white"
+                  >
+                    {copiedId === 'jwsOut' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    <span>コピー</span>
+                  </button>
+                </div>
               </div>
               <textarea
                 rows={3}
@@ -582,7 +708,14 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
       {activeTab === 'verify' && (
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 text-xs">
           <div className="space-y-1">
-            <label className="block text-slate-400">検証する JWS / JWT トークン</label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-slate-400">検証する JWS / JWT トークン</label>
+              <FileLoaderButton
+                mode="text"
+                label="ファイル読込"
+                onFileLoaded={(content) => setVerifyTokenInput(content.trim())}
+              />
+            </div>
             <textarea
               rows={3}
               value={verifyTokenInput}
@@ -593,7 +726,14 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
           </div>
 
           <div className="space-y-1">
-            <label className="block text-slate-400">検証鍵 (SPKI 公開鍵 PEM / JWK / HMACシークレット)</label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-slate-400">検証鍵 (SPKI 公開鍵 PEM / JWK / HMAC)</label>
+              <FileLoaderButton
+                mode="text"
+                label="鍵ファイル読込"
+                onFileLoaded={(content) => setVerifyKeyInput(content.trim())}
+              />
+            </div>
             <textarea
               rows={4}
               value={verifyKeyInput}
@@ -620,13 +760,25 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
                   : 'bg-rose-950/50 border-rose-800 text-rose-200'
               }`}
             >
-              <div className="flex items-center gap-2 font-semibold">
-                {verifyStatus.valid ? (
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  {verifyStatus.valid ? (
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  )}
+                  <span>{verifyStatus.msg}</span>
+                </div>
+                {verifyStatus.payloadBytes && (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBytes(verifyStatus.payloadBytes!, 'verified_payload.bin')}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>ペイロード保存</span>
+                  </button>
                 )}
-                <span>{verifyStatus.msg}</span>
               </div>
               {verifyStatus.payload && (
                 <pre className="p-3 bg-slate-950 border border-slate-800 rounded font-mono text-emerald-300 overflow-x-auto">
@@ -679,9 +831,16 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Encrypt Side */}
             <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4 space-y-3">
-              <div className="font-semibold text-slate-200 flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-indigo-400" />
-                JWE 暗号化
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-semibold text-slate-200 flex items-center gap-1.5">
+                  <Lock className="w-4 h-4 text-indigo-400" />
+                  JWE 暗号化
+                </div>
+                <FileLoaderButton
+                  mode="text"
+                  label="公開鍵読込"
+                  onFileLoaded={(content) => setJweEncryptKey(content.trim())}
+                />
               </div>
               <textarea
                 rows={4}
@@ -690,13 +849,61 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
                 placeholder="公開鍵 JWK / PEM または 32バイト共通鍵 Base64url"
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 font-mono text-indigo-300"
               />
-              <textarea
-                rows={3}
-                value={jwePlaintext}
-                onChange={(e) => setJwePlaintext(e.target.value)}
-                placeholder="暗号化する平文"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 font-mono text-slate-100"
-              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">暗号化対象</span>
+                <div className="flex rounded bg-slate-950 p-0.5 border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setJweTargetType('text')}
+                    className={`px-2 py-0.5 rounded flex items-center gap-1 ${
+                      jweTargetType === 'text' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
+                    }`}
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>テキスト</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setJweTargetType('file')}
+                    className={`px-2 py-0.5 rounded flex items-center gap-1 ${
+                      jweTargetType === 'file' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400'
+                    }`}
+                  >
+                    <FileIcon className="w-3 h-3" />
+                    <span>ファイル</span>
+                  </button>
+                </div>
+              </div>
+              {jweTargetType === 'text' ? (
+                <textarea
+                  rows={3}
+                  value={jwePlaintext}
+                  onChange={(e) => setJwePlaintext(e.target.value)}
+                  placeholder="暗号化する平文"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 font-mono text-slate-100"
+                />
+              ) : (
+                <label className="flex flex-col items-center justify-center p-4 border border-dashed border-slate-700 hover:border-indigo-500/60 bg-slate-950 rounded-lg cursor-pointer">
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const buf = await f.arrayBuffer();
+                      setJweFile({ name: f.name, size: f.size, bytes: new Uint8Array(buf) });
+                    }}
+                  />
+                  <Upload className="w-4 h-4 text-slate-400 mb-1" />
+                  {jweFile ? (
+                    <span className="font-mono text-indigo-300 text-center">
+                      {jweFile.name} ({jweFile.size.toLocaleString()} B)
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">暗号化するファイルを選択</span>
+                  )}
+                </label>
+              )}
               <button
                 type="button"
                 onClick={handleEncryptJwe}
@@ -709,9 +916,16 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
 
             {/* Decrypt Side */}
             <div className="bg-slate-950/60 border border-slate-800 rounded-lg p-4 space-y-3">
-              <div className="font-semibold text-slate-200 flex items-center gap-1.5">
-                <Unlock className="w-4 h-4 text-emerald-400" />
-                JWE 復号
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-semibold text-slate-200 flex items-center gap-1.5">
+                  <Unlock className="w-4 h-4 text-emerald-400" />
+                  JWE 復号
+                </div>
+                <FileLoaderButton
+                  mode="text"
+                  label="秘密鍵読込"
+                  onFileLoaded={(content) => setJweDecryptKey(content.trim())}
+                />
               </div>
               <textarea
                 rows={4}
@@ -720,6 +934,26 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
                 placeholder="秘密鍵 JWK / PEM または 32バイト共通鍵 Base64url"
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 font-mono text-amber-300"
               />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">JWE トークン</span>
+                <div className="flex items-center gap-2">
+                  <FileLoaderButton
+                    mode="text"
+                    label="JWE読込"
+                    onFileLoaded={(content) => setJweToken(content.trim())}
+                  />
+                  {jweToken && (
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadBytes(jweToken, `${jweTargetType === 'file' && jweFile ? jweFile.name : 'encrypted'}.jwe`)}
+                      className="flex items-center gap-1 text-slate-300 hover:text-white"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>JWE保存</span>
+                    </button>
+                  )}
+                </div>
+              </div>
               <textarea
                 rows={3}
                 value={jweToken}
@@ -739,8 +973,20 @@ export const JoseJwtTool: React.FC<Props> = ({ vault }) => {
           </div>
 
           {jweDecryptedOut && (
-            <div className="space-y-1">
-              <div className="text-emerald-400 font-medium">復号された平文</div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="text-emerald-400 font-medium">復号されたデータ</div>
+                {jweDecryptedBytes && (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBytes(jweDecryptedBytes, 'jwe_decrypted.bin')}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>復号ファイル保存</span>
+                  </button>
+                )}
+              </div>
               <pre className="p-3 bg-slate-950 border border-emerald-800/70 rounded-lg font-mono text-emerald-200 overflow-x-auto">
                 {jweDecryptedOut}
               </pre>

@@ -11,8 +11,9 @@ import {
   railFenceCipher,
   playfairCipher,
 } from '../utils/classicalCipherUtils';
-import { ScrollText, Copy, Check, ArrowUpDown, Search, AlertTriangle } from 'lucide-react';
+import { ScrollText, Copy, Check, ArrowUpDown, Search, AlertTriangle, Download } from 'lucide-react';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
+import { FileLoaderButton } from './FileLoaderButton';
 
 const ALGORITHMS: Array<{ id: ClassicalCipherAlgorithm; name: string; note: string }> = [
   { id: 'caesar', name: 'シーザー暗号', note: '単一換字・シフト暗号' },
@@ -82,11 +83,27 @@ export const ClassicalCipherTool: React.FC = () => {
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const [loadedFilename, setLoadedFilename] = useState<string | null>(null);
+
   const handleSwapText = () => {
     if (result.output) {
       setInputText(result.output);
       setMode((prev) => (prev === 'encrypt' ? 'decrypt' : 'encrypt'));
     }
+  };
+
+  const handleDownloadOutput = () => {
+    if (!result.output) return;
+    const blob = new Blob([result.output], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const base = loadedFilename ? loadedFilename.replace(/\.[^.]+$/, '') : `classical_${algo}`;
+    a.download = `${base}_${mode === 'encrypt' ? 'encrypted' : 'decrypted'}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -261,28 +278,51 @@ export const ClassicalCipherTool: React.FC = () => {
         {/* Input / Output */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
           <div className="space-y-1.5">
-            <label className="block text-slate-400 font-medium">入力テキスト</label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-slate-400 font-medium">
+                入力テキスト {loadedFilename ? `(${loadedFilename})` : ''}
+              </label>
+              <FileLoaderButton
+                mode="text"
+                label="ファイルから読込"
+                onFileLoaded={(content, _buf, name) => {
+                  setInputText(content);
+                  setLoadedFilename(name || null);
+                }}
+              />
+            </div>
             <textarea
               rows={5}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="変換するテキストを入力"
+              placeholder="変換するテキストを入力またはファイルを読込"
               className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
             />
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="block text-slate-400 font-medium">変換結果</label>
-              <button
-                type="button"
-                onClick={handleCopy}
-                disabled={!result.output}
-                className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40"
-              >
-                {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                <span>{copied ? 'コピー済' : 'コピー'}</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleDownloadOutput}
+                  disabled={!result.output}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>保存</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  disabled={!result.output}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-40"
+                >
+                  {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copied ? 'コピー済' : 'コピー'}</span>
+                </button>
+              </div>
             </div>
             {result.error ? (
               <div className="p-3 bg-rose-950/60 border border-rose-800 rounded-lg text-rose-200">

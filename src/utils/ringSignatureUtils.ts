@@ -26,6 +26,10 @@ export interface RingSignaturePackage {
   version: number;
   algorithm: 'Ed25519-SAG';
   message: string;
+  targetType?: 'text' | 'file';
+  fileName?: string;
+  fileSize?: number;
+  fileSha256Hex?: string;
   ring: string[];
   c0: string;
   s: string[];
@@ -122,9 +126,10 @@ export function generateDummyRingMembers(count: number): RingMember[] {
 }
 
 export function createRingSignature(
-  message: string,
+  message: string | Uint8Array,
   ringPublicKeys: string[],
-  signerSecretKeyHex: string
+  signerSecretKeyHex: string,
+  fileMeta?: { fileName: string; fileSize: number; fileSha256Hex: string }
 ): RingSignaturePackage {
   if (ringPublicKeys.length < 2) {
     throw new Error('リング署名には最低2つ以上の公開鍵が必要です');
@@ -181,10 +186,16 @@ export function createRingSignature(
   }
   s[signerIndex] = s_pi;
 
+  const isFile = typeof message !== 'string';
+
   return {
     version: 1,
     algorithm: 'Ed25519-SAG',
-    message,
+    message: isFile ? '' : message,
+    targetType: isFile ? 'file' : 'text',
+    fileName: fileMeta?.fileName,
+    fileSize: fileMeta?.fileSize,
+    fileSha256Hex: fileMeta?.fileSha256Hex,
     ring: normalizedRing,
     c0: scalarToHex(c[0]),
     s: s.map(scalarToHex),
@@ -192,7 +203,10 @@ export function createRingSignature(
   };
 }
 
-export function verifyRingSignature(pkg: RingSignaturePackage): RingVerificationResult {
+export function verifyRingSignature(
+  pkg: RingSignaturePackage,
+  fileBytes?: Uint8Array
+): RingVerificationResult {
   try {
     if (!pkg || !Array.isArray(pkg.ring) || !Array.isArray(pkg.s) || !pkg.c0) {
       return {
@@ -201,6 +215,16 @@ export function verifyRingSignature(pkg: RingSignaturePackage): RingVerification
         anonymityScore: '0%',
         verifiedAt: Date.now(),
         error: '署名パッケージの形式が不正です',
+      };
+    }
+
+    if (pkg.targetType === 'file' && !fileBytes) {
+      return {
+        isValid: false,
+        ringSize: pkg.ring.length,
+        anonymityScore: '0%',
+        verifiedAt: Date.now(),
+        error: `この署名はファイル (${pkg.fileName || '不明'}) に対するものです。検証対象ファイルを選択してください`,
       };
     }
 
@@ -227,6 +251,7 @@ export function verifyRingSignature(pkg: RingSignaturePackage): RingVerification
 
     const L = pkg.ring.map((k) => k.trim().toLowerCase()).join(',');
     const c0 = hexToScalar(pkg.c0);
+    const targetInput: string | Uint8Array = pkg.targetType === 'file' && fileBytes ? fileBytes : pkg.message;
 
     let c_curr = c0;
 
@@ -260,7 +285,7 @@ export function verifyRingSignature(pkg: RingSignaturePackage): RingVerification
       const cP = Pi.multiply(c_curr);
       const Ri = sG.add(cP);
 
-      c_curr = hashToScalar(L, pkg.message, Ri.toBytes());
+      c_curr = hashToScalar(L, targetInput, Ri.toBytes());
     }
 
     const isValid = c_curr === c0;

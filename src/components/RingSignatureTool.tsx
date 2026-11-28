@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   generateDummyRingMembers,
   createRingSignature,
@@ -9,6 +9,7 @@ import {
   RingVerificationResult,
 } from '../utils/ringSignatureUtils';
 import { KeyVaultFile } from '../types/crypto';
+import { FileLoaderButton } from './FileLoaderButton';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -24,6 +25,9 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  FileText,
+  FileLock,
+  Upload,
 } from 'lucide-react';
 
 interface Props {
@@ -56,10 +60,20 @@ export const RingSignatureTool: React.FC<Props> = ({
   const [myKeyPair, setMyKeyPair] = useState<RingKeyPair>(defaultKey);
   const [selectedVaultKeyId, setSelectedVaultKeyId] = useState('');
   const [showSecretKey, setShowSecretKey] = useState(false);
+  const [signTargetType, setSignTargetType] = useState<'text' | 'file'>('text');
   const [signMessage, setSignMessage] = useState('');
+  const [signFile, setSignFile] = useState<{
+    name: string;
+    size: number;
+    bytes: Uint8Array;
+    sha256Hex: string;
+  } | null>(null);
+  const signFileInputRef = useRef<HTMLInputElement>(null);
+
   const [ringMembers, setRingMembers] = useState<RingMember[]>([]);
   const [newMemberPub, setNewMemberPub] = useState('');
   const [newMemberLabel, setNewMemberLabel] = useState('');
+  const [memberError, setMemberError] = useState('');
 
   const [generatedSignature, setGeneratedSignature] = useState<RingSignaturePackage | null>(null);
   const [signError, setSignError] = useState('');
@@ -67,10 +81,25 @@ export const RingSignatureTool: React.FC<Props> = ({
 
   // Verifier State
   const [verifyInputJson, setVerifyInputJson] = useState('');
+  const [verifyFile, setVerifyFile] = useState<{
+    name: string;
+    size: number;
+    bytes: Uint8Array;
+  } | null>(null);
+  const verifyFileInputRef = useRef<HTMLInputElement>(null);
   const [verificationResult, setVerificationResult] = useState<RingVerificationResult | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const parsedVerifyPkg = useMemo(() => {
+    try {
+      if (!verifyInputJson.trim()) return null;
+      return JSON.parse(verifyInputJson.trim()) as RingSignaturePackage;
+    } catch {
+      return null;
+    }
+  }, [verifyInputJson]);
 
   // Initialize ring with user's own key if available
   useEffect(() => {
@@ -103,13 +132,14 @@ export const RingSignatureTool: React.FC<Props> = ({
   };
 
   const handleAddCustomMember = () => {
+    setMemberError('');
     const cleaned = newMemberPub.trim().toLowerCase();
     if (!cleaned || cleaned.length !== 64) {
-      alert('有効な64文字のEd25519公開鍵Hexを入力してください');
+      setMemberError('有効な64文字のEd25519公開鍵Hexを入力してください');
       return;
     }
     if (ringMembers.some((m) => m.publicKeyHex.toLowerCase() === cleaned)) {
-      alert('この公開鍵はすでにリングに含まれています');
+      setMemberError('この公開鍵はすでにリングに含まれています');
       return;
     }
 
@@ -125,11 +155,50 @@ export const RingSignatureTool: React.FC<Props> = ({
   };
 
   const handleRemoveMember = (pubHex: string) => {
+    setMemberError('');
     if (pubHex.toLowerCase() === myKeyPair.publicKeyHex.toLowerCase()) {
-      alert('自身の公開鍵をリングから削除することはできません');
+      setMemberError('自身の公開鍵をリングから削除することはできません');
       return;
     }
     setRingMembers((prev) => prev.filter((m) => m.publicKeyHex.toLowerCase() !== pubHex.toLowerCase()));
+  };
+
+  const handleSignFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buf);
+      const sha256Hex = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      setSignFile({
+        name: file.name,
+        size: file.size,
+        bytes: new Uint8Array(buf),
+        sha256Hex,
+      });
+      setSignError('');
+    } catch (err: any) {
+      setSignError(`ファイル読込エラー: ${err.message}`);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleVerifyFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      setVerifyFile({
+        name: file.name,
+        size: file.size,
+        bytes: new Uint8Array(buf),
+      });
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const handleSign = () => {
@@ -141,8 +210,13 @@ export const RingSignatureTool: React.FC<Props> = ({
       return;
     }
 
-    if (!signMessage.trim()) {
+    if (signTargetType === 'text' && !signMessage.trim()) {
       setSignError('署名対象のメッセージを入力してください');
+      return;
+    }
+
+    if (signTargetType === 'file' && !signFile) {
+      setSignError('署名対象のファイルを選択してください');
       return;
     }
 
@@ -154,7 +228,14 @@ export const RingSignatureTool: React.FC<Props> = ({
     setIsSigning(true);
     try {
       const publicKeys = ringMembers.map((m) => m.publicKeyHex);
-      const pkg = createRingSignature(signMessage.trim(), publicKeys, myKeyPair.secretKeyHex);
+      const pkg =
+        signTargetType === 'file' && signFile
+          ? createRingSignature(signFile.bytes, publicKeys, myKeyPair.secretKeyHex, {
+              fileName: signFile.name,
+              fileSize: signFile.size,
+              fileSha256Hex: signFile.sha256Hex,
+            })
+          : createRingSignature(signMessage.trim(), publicKeys, myKeyPair.secretKeyHex);
       setGeneratedSignature(pkg);
     } catch (err: any) {
       setSignError(`リング署名作成エラー: ${err.message}`);
@@ -167,14 +248,20 @@ export const RingSignatureTool: React.FC<Props> = ({
     setVerificationResult(null);
 
     if (!verifyInputJson.trim()) {
-      alert('検証対象のリング署名JSONを入力してください');
+      setVerificationResult({
+        isValid: false,
+        ringSize: 0,
+        anonymityScore: '0%',
+        verifiedAt: Date.now(),
+        error: '検証対象のリング署名JSONを入力してください',
+      });
       return;
     }
 
     setIsVerifying(true);
     try {
       const pkg: RingSignaturePackage = JSON.parse(verifyInputJson.trim());
-      const res = verifyRingSignature(pkg);
+      const res = verifyRingSignature(pkg, verifyFile?.bytes);
       setVerificationResult(res);
     } catch (err: any) {
       setVerificationResult({
@@ -360,18 +447,93 @@ export const RingSignatureTool: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Message Box */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
-              <label className="block font-semibold text-slate-200">
-                署名する声明文・内部告発メッセージ
-              </label>
-              <textarea
-                value={signMessage}
-                onChange={(e) => setSignMessage(e.target.value)}
-                rows={4}
-                placeholder="匿名で証明したいメッセージを入力..."
-                className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 font-sans focus:outline-none focus:border-indigo-500 leading-relaxed text-xs"
-              />
+            {/* Message or File Target Box */}
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="font-semibold text-slate-200">
+                  署名対象
+                </label>
+                <div className="flex items-center gap-2">
+                  {signTargetType === 'text' && (
+                    <FileLoaderButton
+                      mode="text"
+                      label="テキスト読込"
+                      onFileLoaded={(content) => setSignMessage(content)}
+                    />
+                  )}
+                  <div className="flex items-center bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignTargetType('text');
+                        setSignError('');
+                      }}
+                      className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1 ${
+                        signTargetType === 'text' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>テキスト</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignTargetType('file');
+                        setSignError('');
+                      }}
+                      className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1 ${
+                        signTargetType === 'file' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <FileLock className="w-3 h-3" />
+                      <span>ファイル</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {signTargetType === 'text' ? (
+                <textarea
+                  value={signMessage}
+                  onChange={(e) => setSignMessage(e.target.value)}
+                  rows={4}
+                  placeholder="匿名で証明したいメッセージを入力..."
+                  className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg text-slate-100 font-sans focus:outline-none focus:border-indigo-500 leading-relaxed text-xs"
+                />
+              ) : (
+                <>
+                  <input
+                    ref={signFileInputRef}
+                    type="file"
+                    onChange={handleSignFileChange}
+                    className="hidden"
+                  />
+                  <div
+                    onClick={() => signFileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-800 hover:border-indigo-500/50 bg-slate-950 rounded-xl p-5 text-center cursor-pointer transition-colors"
+                  >
+                    <Upload className="w-7 h-7 text-slate-500 mx-auto mb-2" />
+                    {signFile ? (
+                      <div className="space-y-1">
+                        <div className="text-xs font-semibold text-slate-200">{signFile.name}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">
+                          {(signFile.size / 1024).toFixed(1)} KB ({signFile.size.toLocaleString()} bytes)
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-mono truncate max-w-full">
+                          SHA-256: {signFile.sha256Hex}
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="text-xs text-slate-300 font-medium">匿名署名するファイルを選択</div>
+                        <div className="text-[11px] text-slate-500 mt-1">
+                          ファイルの全バイト列に対して匿名リング署名を生成
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Ring Members Configuration */}
@@ -444,7 +606,6 @@ export const RingSignatureTool: React.FC<Props> = ({
                 ))}
               </div>
 
-              {/* Add Custom Member */}
               <div className="pt-2 border-t border-slate-800 flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
@@ -469,6 +630,11 @@ export const RingSignatureTool: React.FC<Props> = ({
                   <span>追加</span>
                 </button>
               </div>
+              {memberError && (
+                <div className="p-2 bg-rose-950/40 border border-rose-800/60 rounded-lg text-rose-300 text-[11px]">
+                  {memberError}
+                </div>
+              )}
             </div>
 
             {signError && (
@@ -481,7 +647,11 @@ export const RingSignatureTool: React.FC<Props> = ({
             <button
               type="button"
               onClick={handleSign}
-              disabled={isSigning || !myKeyPair.secretKeyHex || !signMessage.trim()}
+              disabled={
+                isSigning ||
+                !myKeyPair.secretKeyHex ||
+                (signTargetType === 'text' ? !signMessage.trim() : !signFile)
+              }
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm text-xs"
             >
               <FileSignature className="w-4 h-4" />
@@ -554,26 +724,69 @@ export const RingSignatureTool: React.FC<Props> = ({
       {activeTab === 'verify' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
           <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
               <h3 className="font-semibold text-slate-200">検証用 署名パッケージ (JSON)</h3>
-              {generatedSignature && (
-                <button
-                  type="button"
-                  onClick={() => setVerifyInputJson(JSON.stringify(generatedSignature, null, 2))}
-                  className="text-[11px] text-indigo-400 hover:text-indigo-300"
-                >
-                  生成済み署名を貼り付け
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                <FileLoaderButton
+                  mode="text"
+                  label="JSONファイル読込"
+                  accept=".json"
+                  onFileLoaded={(content) => setVerifyInputJson(content.trim())}
+                />
+                {generatedSignature && (
+                  <button
+                    type="button"
+                    onClick={() => setVerifyInputJson(JSON.stringify(generatedSignature, null, 2))}
+                    className="text-[11px] text-indigo-400 hover:text-indigo-300"
+                  >
+                    生成済み署名を貼り付け
+                  </button>
+                )}
+              </div>
             </div>
 
             <textarea
               value={verifyInputJson}
               onChange={(e) => setVerifyInputJson(e.target.value)}
-              rows={12}
+              rows={10}
               placeholder="リング署名パッケージ JSON を貼り付けてください..."
               className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg font-mono text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500 leading-normal"
             />
+
+            {parsedVerifyPkg?.targetType === 'file' && (
+              <div className="p-3.5 bg-slate-950 border border-indigo-500/40 rounded-xl space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-indigo-300">
+                    検証対象ファイルを選択
+                  </span>
+                  {parsedVerifyPkg.fileName && (
+                    <span className="font-mono text-[11px] text-slate-400">
+                      対象: {parsedVerifyPkg.fileName}
+                    </span>
+                  )}
+                </div>
+                <input
+                  ref={verifyFileInputRef}
+                  type="file"
+                  onChange={handleVerifyFileChange}
+                  className="hidden"
+                />
+                <div
+                  onClick={() => verifyFileInputRef.current?.click()}
+                  className="border border-dashed border-slate-700 hover:border-indigo-500/60 bg-slate-900/60 rounded-lg p-3.5 text-center cursor-pointer transition-colors"
+                >
+                  {verifyFile ? (
+                    <div className="text-xs text-emerald-300 font-medium">
+                      {verifyFile.name} ({verifyFile.size.toLocaleString()} bytes)
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-400">
+                      クリックして検証対象の元ファイルを選択
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             <button
               type="button"

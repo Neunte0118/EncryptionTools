@@ -202,3 +202,126 @@ export async function decryptSalsaText(
   const decrypted = await decryptSalsa(ciphertext, keyBytes, nonce, pkg.variant);
   return new TextDecoder().decode(decrypted);
 }
+
+interface SalsaFileHeader {
+  v: 1;
+  variant: SalsaVariant;
+  filename: string;
+  mimeType: string;
+  saltB64?: string;
+  nonceB64: string;
+}
+
+/**
+ * Encrypt arbitrary binary file bytes into a compact SLSA binary envelope
+ */
+export async function encryptSalsaFile(
+  fileBuffer: ArrayBuffer,
+  filename: string,
+  mimeType: string,
+  options: {
+    password?: string;
+    rawKey?: Uint8Array;
+    variant?: SalsaVariant;
+  }
+): Promise<{ outBuffer: ArrayBuffer; outFilename: string; rawKeyHex: string }> {
+  const variant = options.variant || 'xsalsa20-poly1305';
+  let keyBytes: Uint8Array;
+  let saltBytes: Uint8Array | undefined;
+
+  if (options.password) {
+    saltBytes = crypto.getRandomValues(new Uint8Array(16));
+    keyBytes = await deriveSalsaKeyFromPassword(options.password, saltBytes);
+  } else if (options.rawKey) {
+    keyBytes = options.rawKey;
+  } else {
+    keyBytes = crypto.getRandomValues(new Uint8Array(32));
+  }
+
+  const plainBytes = new Uint8Array(fileBuffer);
+  const { ciphertext, nonce } = await encryptSalsa(plainBytes, keyBytes, variant);
+
+  const headerObj: SalsaFileHeader = {
+    v: 1,
+    variant,
+    filename,
+    mimeType: mimeType || 'application/octet-stream',
+    saltB64: saltBytes ? bufferToBase64(saltBytes.buffer as ArrayBuffer) : undefined,
+    nonceB64: bufferToBase64(nonce.buffer as ArrayBuffer),
+  };
+  const headerBytes = new TextEncoder().encode(JSON.stringify(headerObj));
+
+  const total = new Uint8Array(4 + 4 + headerBytes.length + ciphertext.length);
+  total.set(SALSA_MAGIC, 0);
+  new DataView(total.buffer).setUint32(4, headerBytes.length, false);
+  total.set(headerBytes, 8);
+  total.set(ciphertext, 8 + headerBytes.length);
+
+  const rawKeyHex = Array.from(keyBytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+  return {
+    outBuffer: total.buffer,
+    outFilename: `${filename}.salsa20`,
+    rawKeyHex,
+  };
+}
+
+/**
+ * Decrypt SLSA binary file or salsa-package-v1 JSON file back to raw bytes
+ */
+export async function decryptSalsaFile(
+  fileBuffer: ArrayBuffer,
+  options: {
+    password?: string;
+    rawKey?: Uint8Array;
+  }
+): Promise<{ data: Uint8Array; filename: string; mimeType: string }> {
+  const bytes = new Uint8Array(fileBuffer);
+  const isMagic =
+    bytes.length > 8 &&
+    bytes[0] === SALSA_MAGIC[0] &&
+    bytes[1] === SALSA_MAGIC[1] &&
+    bytes[2] === SALSA_MAGIC[2] &&
+    bytes[3] === SALSA_MAGIC[3];
+
+  if (!isMagic) {
+    const text = new TextDecoder().decode(bytes);
+    const plainText = await decryptSalsaText(text, options);
+    return {
+      data: new TextEncoder().encode(plainText),
+      filename: 'decrypted.txt',
+      mimeType: 'text/plain;charset=utf-8',
+    };
+  }
+
+  const headerLen = new DataView(fileBuffer, 4, 4).getUint32(0, false);
+  if (headerLen <= 0 || 8 + headerLen > bytes.length) {
+    throw new Error('Salsa20 ファイルヘッダが破損しています');
+  }
+  const headerJson = new TextDecoder().decode(bytes.subarray(8, 8 + headerLen));
+  const header: SalsaFileHeader = JSON.parse(headerJson);
+  const ciphertext = bytes.subarray(8 + headerLen);
+
+  let keyBytes: Uint8Array;
+  if (options.password) {
+    if (!header.saltB64) {
+      throw new Error('ソルト情報がないためパスワード復号できません。生鍵を指定してください');
+    }
+    const salt = new Uint8Array(base64ToBuffer(header.saltB64));
+    keyBytes = await deriveSalsaKeyFromPassword(options.password, salt);
+  } else if (options.rawKey) {
+    keyBytes = options.rawKey;
+  } else {
+    throw new Error('復号パスワードまたは生鍵を入力してください');
+  }
+
+  const nonce = new Uint8Array(base64ToBuffer(header.nonceB64));
+  const data = await decryptSalsa(ciphertext, keyBytes, nonce, header.variant);
+  return {
+    data,
+    filename: header.filename || 'decrypted.bin',
+    mimeType: header.mimeType || 'application/octet-stream',
+  };
+}

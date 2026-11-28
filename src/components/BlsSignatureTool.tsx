@@ -14,8 +14,13 @@ import {
   ShieldCheck,
   AlertTriangle,
   FolderPlus,
+  Upload,
+  Download,
+  FileText,
+  File as FileIcon,
 } from 'lucide-react';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
+import { FileLoaderButton } from './FileLoaderButton';
 
 interface Props {
   vault?: KeyVaultFile;
@@ -50,7 +55,15 @@ interface SignerEntry {
   secretKeyHex: string;
   publicKeyHex: string;
   message: string;
+  fileName?: string;
+  fileBytes?: Uint8Array;
   signatureHex: string;
+}
+
+interface LoadedFileState {
+  name: string;
+  size: number;
+  bytes: Uint8Array;
 }
 
 interface BlsDriver {
@@ -117,6 +130,8 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
   const [activeTab, setActiveTab] = useState<'single' | 'aggregate'>('single');
 
   // Single sign / verify
+  const [singleTargetType, setSingleTargetType] = useState<'text' | 'file'>('text');
+  const [singleFile, setSingleFile] = useState<LoadedFileState | null>(null);
   const [secretKeyHex, setSecretKeyHex] = useState('');
   const [publicKeyHex, setPublicKeyHex] = useState('');
   const [message, setMessage] = useState('BLS12-381 threshold & aggregate signature test');
@@ -129,6 +144,8 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
 
   // Aggregation workspace
   const [aggSameMessageMode, setAggSameMessageMode] = useState(true);
+  const [aggTargetType, setAggTargetType] = useState<'text' | 'file'>('text');
+  const [aggSharedFile, setAggSharedFile] = useState<LoadedFileState | null>(null);
   const [sharedMessage, setSharedMessage] = useState('Consensus block #1048576');
   const [signers, setSigners] = useState<SignerEntry[]>([]);
   const [aggregatedSigHex, setAggregatedSigHex] = useState('');
@@ -177,13 +194,21 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
     }
   };
 
+  const getSinglePayloadBytes = (): Uint8Array => {
+    if (singleTargetType === 'file') {
+      if (!singleFile) throw new Error('署名・検証対象のファイルを選択してください');
+      return singleFile.bytes;
+    }
+    return new TextEncoder().encode(message);
+  };
+
   const handleSign = () => {
     setError('');
     setVerifyResult({ tested: false });
     try {
       const driver = getDriver();
       const sk = fromHex(secretKeyHex);
-      const msgBytes = new TextEncoder().encode(message);
+      const msgBytes = getSinglePayloadBytes();
       setSignatureHex(driver.signHex(msgBytes, sk, dstTag));
       setPublicKeyHex(driver.getPublicKeyHex(sk));
     } catch (err: any) {
@@ -197,12 +222,12 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
       const driver = getDriver();
       const sigBytes = fromHex(signatureHex);
       const pubBytes = fromHex(publicKeyHex);
-      const msgBytes = new TextEncoder().encode(message);
+      const msgBytes = getSinglePayloadBytes();
       const valid = driver.verifySingle(sigBytes, msgBytes, pubBytes, dstTag);
       setVerifyResult({
         tested: true,
         valid,
-        msg: valid ? '検証成功: ペアリング等式が成立しました' : '検証失敗: 署名・公開鍵・メッセージが一致しません',
+        msg: valid ? '検証成功: ペアリング等式が成立しました' : '検証失敗: 署名・公開鍵・データが一致しません',
       });
     } catch (err: any) {
       setVerifyResult({
@@ -235,15 +260,30 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
   };
 
   // Aggregation handlers
+  const getSharedPayloadBytes = (nextSharedMsg?: string): Uint8Array => {
+    if (aggTargetType === 'file') {
+      if (!aggSharedFile) throw new Error('共通署名対象のファイルを選択してください');
+      return aggSharedFile.bytes;
+    }
+    return new TextEncoder().encode(nextSharedMsg ?? sharedMessage);
+  };
+
   const handleAddSampleSigners = (count = 3) => {
     setError('');
     setAggVerifyResult({ tested: false });
+    if (aggSameMessageMode && aggTargetType === 'file' && !aggSharedFile) {
+      setError('先に共通署名対象のファイルを選択してください');
+      return;
+    }
     const driver = getDriver();
     const added: SignerEntry[] = [];
     for (let i = 0; i < count; i++) {
       const { secretKeyHex: skHex, publicKeyHex: pkHex } = driver.keygen();
       const msgText = aggSameMessageMode ? sharedMessage : `Item #${signers.length + i + 1}: verified`;
-      const sigHex = driver.signHex(new TextEncoder().encode(msgText), fromHex(skHex));
+      const payloadBytes = aggSameMessageMode
+        ? getSharedPayloadBytes()
+        : new TextEncoder().encode(msgText);
+      const sigHex = driver.signHex(payloadBytes, fromHex(skHex));
       added.push({
         id: `bls-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
         name: `署名者 ${signers.length + i + 1}`,
@@ -258,23 +298,37 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
     setAggregatedPubHex('');
   };
 
-  const handleSignAllSigners = (nextSharedMsg?: string) => {
-    const driver = getDriver();
-    const msgToSign = nextSharedMsg ?? sharedMessage;
-    setSigners((prev) =>
-      prev.map((s) => {
-        const targetText = aggSameMessageMode ? msgToSign : s.message;
-        const sigHex = driver.signHex(new TextEncoder().encode(targetText), fromHex(s.secretKeyHex));
-        return {
-          ...s,
-          message: targetText,
-          signatureHex: sigHex,
-        };
-      })
-    );
-    setAggregatedSigHex('');
-    setAggregatedPubHex('');
-    setAggVerifyResult({ tested: false });
+  const handleSignAllSigners = (nextSharedMsg?: string, nextSharedFile?: LoadedFileState | null) => {
+    setError('');
+    try {
+      const driver = getDriver();
+      const msgToSign = nextSharedMsg ?? sharedMessage;
+      const sharedBytes =
+        aggTargetType === 'file'
+          ? (nextSharedFile ?? aggSharedFile)?.bytes
+          : new TextEncoder().encode(msgToSign);
+      if (aggSameMessageMode && !sharedBytes) {
+        throw new Error('共通署名対象のファイルを選択してください');
+      }
+      setSigners((prev) =>
+        prev.map((s) => {
+          const targetBytes = aggSameMessageMode
+            ? sharedBytes!
+            : s.fileBytes ?? new TextEncoder().encode(s.message);
+          const sigHex = driver.signHex(targetBytes, fromHex(s.secretKeyHex));
+          return {
+            ...s,
+            message: aggSameMessageMode ? msgToSign : s.message,
+            signatureHex: sigHex,
+          };
+        })
+      );
+      setAggregatedSigHex('');
+      setAggregatedPubHex('');
+      setAggVerifyResult({ tested: false });
+    } catch (err: any) {
+      setError(err?.message || '再署名エラー');
+    }
   };
 
   const handleAggregateAndVerify = () => {
@@ -293,7 +347,7 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
         const { aggSigHex, aggPubHex, valid } = driver.aggregateSameMessage(
           sigBytesList,
           pubBytesList,
-          new TextEncoder().encode(sharedMessage)
+          getSharedPayloadBytes()
         );
         setAggregatedSigHex(aggSigHex);
         setAggregatedPubHex(aggPubHex);
@@ -309,7 +363,7 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
         const { aggSigHex, valid } = driver.aggregateBatch(
           sigBytesList,
           signers.map((s) => ({
-            msgBytes: new TextEncoder().encode(s.message),
+            msgBytes: s.fileBytes ?? new TextEncoder().encode(s.message),
             publicKey: fromHex(s.publicKeyHex),
           }))
         );
@@ -318,13 +372,25 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
           tested: true,
           valid,
           msg: valid
-            ? `個別メッセージ一括集約検証成功 (${signers.length}件の異なるメッセージを単一署名 ${aggSigHex.length / 2} バイトで検証)`
-            : '一括集約検証失敗: いずれかの署名またはメッセージが不正です',
+            ? `個別データ一括集約検証成功 (${signers.length}件の異なるデータを単一署名 ${aggSigHex.length / 2} バイトで検証)`
+            : '一括集約検証失敗: いずれかの署名またはデータが不正です',
         });
       }
     } catch (err: any) {
       setError(err?.message || '署名集約処理に失敗しました');
     }
+  };
+
+  const handleDownloadText = (content: string, filename: string) => {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleCopy = (val: string, id: string) => {
@@ -469,14 +535,65 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 space-y-1">
-              <label className="block text-slate-400">署名対象メッセージ</label>
-              <textarea
-                rows={3}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
-              />
+            <div className="lg:col-span-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-slate-400">署名 / 検証対象データ</label>
+                <div className="flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setSingleTargetType('text')}
+                    className={`px-2.5 py-1 rounded flex items-center gap-1 transition-colors ${
+                      singleTargetType === 'text' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>テキスト</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSingleTargetType('file')}
+                    className={`px-2.5 py-1 rounded flex items-center gap-1 transition-colors ${
+                      singleTargetType === 'file' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <FileIcon className="w-3 h-3" />
+                    <span>ファイル</span>
+                  </button>
+                </div>
+              </div>
+
+              {singleTargetType === 'text' ? (
+                <textarea
+                  rows={3}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                />
+              ) : (
+                <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-800 hover:border-indigo-500/60 bg-slate-950 rounded-lg cursor-pointer transition-colors">
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const buf = await f.arrayBuffer();
+                      setSingleFile({ name: f.name, size: f.size, bytes: new Uint8Array(buf) });
+                      setVerifyResult({ tested: false });
+                      setError('');
+                    }}
+                  />
+                  <Upload className="w-5 h-5 text-slate-400 mb-1.5" />
+                  {singleFile ? (
+                    <div className="text-center">
+                      <div className="font-semibold text-indigo-300">{singleFile.name}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">{singleFile.size.toLocaleString()} bytes</div>
+                    </div>
+                  ) : (
+                    <span className="text-slate-400">任意のファイルを選択して署名 / 検証</span>
+                  )}
+                </label>
+              )}
             </div>
             <div className="space-y-1">
               <label className="block text-slate-400">DST ドメイン分離タグ (任意)</label>
@@ -494,7 +611,7 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
             <button
               type="button"
               onClick={handleSign}
-              disabled={!secretKeyHex.trim()}
+              disabled={!secretKeyHex.trim() || (singleTargetType === 'file' && !singleFile)}
               className="flex-1 sm:flex-initial px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold"
             >
               BLS 署名を生成
@@ -502,7 +619,7 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
             <button
               type="button"
               onClick={handleVerifySingle}
-              disabled={!signatureHex.trim() || !publicKeyHex.trim()}
+              disabled={!signatureHex.trim() || !publicKeyHex.trim() || (singleTargetType === 'file' && !singleFile)}
               className="flex-1 sm:flex-initial px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-semibold"
             >
               署名を検証
@@ -510,18 +627,40 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
           </div>
 
           <div className="space-y-1">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-slate-400">署名 Hex ({expectedSigBytes} bytes)</label>
-              {signatureHex && (
-                <button
-                  type="button"
-                  onClick={() => handleCopy(signatureHex, 'sig')}
-                  className="flex items-center gap-1 text-slate-300 hover:text-white"
-                >
-                  {copiedId === 'sig' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>コピー</span>
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                <FileLoaderButton
+                  mode="text"
+                  label="署名読込"
+                  onFileLoaded={(content) => setSignatureHex(content.trim())}
+                />
+                {signatureHex && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDownloadText(
+                          signatureHex,
+                          `${singleTargetType === 'file' && singleFile ? singleFile.name : 'message'}.bls.sig`
+                        )
+                      }
+                      className="flex items-center gap-1 text-slate-300 hover:text-white"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>保存</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(signatureHex, 'sig')}
+                      className="flex items-center gap-1 text-slate-300 hover:text-white"
+                    >
+                      {copiedId === 'sig' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      <span>コピー</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
             <textarea
               rows={2}
@@ -602,24 +741,87 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
             </div>
 
             {aggSameMessageMode && (
-              <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
-                <div className="flex-1 space-y-1">
-                  <label className="block text-slate-400">全署名者共通の署名メッセージ</label>
-                  <input
-                    type="text"
-                    value={sharedMessage}
-                    onChange={(e) => setSharedMessage(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
-                  />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-slate-400">全署名者共通の署名対象</label>
+                  <div className="flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setAggTargetType('text')}
+                      className={`px-2.5 py-1 rounded flex items-center gap-1 transition-colors ${
+                        aggTargetType === 'text' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>テキスト</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAggTargetType('file')}
+                      className={`px-2.5 py-1 rounded flex items-center gap-1 transition-colors ${
+                        aggTargetType === 'file' ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <FileIcon className="w-3 h-3" />
+                      <span>ファイル</span>
+                    </button>
+                  </div>
                 </div>
-                {signers.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleSignAllSigners()}
-                    className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 font-medium shrink-0"
-                  >
-                    この内容で全員再署名
-                  </button>
+
+                {aggTargetType === 'text' ? (
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+                    <input
+                      type="text"
+                      value={sharedMessage}
+                      onChange={(e) => setSharedMessage(e.target.value)}
+                      className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+                    />
+                    {signers.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleSignAllSigners()}
+                        className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 font-medium shrink-0"
+                      >
+                        この内容で全員再署名
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                    <label className="flex-1 flex items-center gap-2 px-3 py-2 border border-dashed border-slate-700 hover:border-indigo-500/60 bg-slate-950 rounded-lg cursor-pointer">
+                      <input
+                        type="file"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const buf = await f.arrayBuffer();
+                          const nextFile = { name: f.name, size: f.size, bytes: new Uint8Array(buf) };
+                          setAggSharedFile(nextFile);
+                          if (signers.length > 0) {
+                            handleSignAllSigners(undefined, nextFile);
+                          }
+                        }}
+                      />
+                      <Upload className="w-4 h-4 text-slate-400 shrink-0" />
+                      {aggSharedFile ? (
+                        <span className="font-mono text-indigo-300 truncate">
+                          {aggSharedFile.name} ({aggSharedFile.size.toLocaleString()} bytes)
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">共通ファイルを選択</span>
+                      )}
+                    </label>
+                    {signers.length > 0 && aggSharedFile && (
+                      <button
+                        type="button"
+                        onClick={() => handleSignAllSigners()}
+                        className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 font-medium shrink-0"
+                      >
+                        このファイルで全員再署名
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -650,25 +852,76 @@ export const BlsSignatureTool: React.FC<Props> = ({ vault, onVaultChange }) => {
                       </button>
                     </div>
                     {!aggSameMessageMode && (
-                      <input
-                        type="text"
-                        value={s.message}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const sigHex = getDriver().signHex(
-                            new TextEncoder().encode(val),
-                            fromHex(s.secretKeyHex)
-                          );
-                          setSigners((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, message: val, signatureHex: sigHex } : item
-                            )
-                          );
-                          setAggregatedSigHex('');
-                          setAggVerifyResult({ tested: false });
-                        }}
-                        className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 font-mono text-slate-200"
-                      />
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        {s.fileBytes ? (
+                          <div className="flex-1 flex items-center justify-between bg-slate-900 border border-indigo-800/60 rounded px-2.5 py-1.5 font-mono text-indigo-300">
+                            <span className="truncate">
+                              [ファイル] {s.fileName} ({s.fileBytes.length.toLocaleString()} B)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const sigHex = getDriver().signHex(
+                                  new TextEncoder().encode(s.message),
+                                  fromHex(s.secretKeyHex)
+                                );
+                                setSigners((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, fileBytes: undefined, fileName: undefined, signatureHex: sigHex } : item
+                                  )
+                                );
+                                setAggregatedSigHex('');
+                                setAggVerifyResult({ tested: false });
+                              }}
+                              className="text-[11px] text-slate-400 hover:text-white ml-2 shrink-0"
+                            >
+                              テキストへ戻す
+                            </button>
+                          </div>
+                        ) : (
+                          <input
+                            type="text"
+                            value={s.message}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const sigHex = getDriver().signHex(
+                                new TextEncoder().encode(val),
+                                fromHex(s.secretKeyHex)
+                              );
+                              setSigners((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, message: val, signatureHex: sigHex } : item
+                                )
+                              );
+                              setAggregatedSigHex('');
+                              setAggVerifyResult({ tested: false });
+                            }}
+                            className="flex-1 bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 font-mono text-slate-200"
+                          />
+                        )}
+                        <label className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded cursor-pointer flex items-center gap-1 text-slate-300 shrink-0">
+                          <input
+                            type="file"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const buf = await f.arrayBuffer();
+                              const fileBytes = new Uint8Array(buf);
+                              const sigHex = getDriver().signHex(fileBytes, fromHex(s.secretKeyHex));
+                              setSigners((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, fileName: f.name, fileBytes, signatureHex: sigHex } : item
+                                )
+                              );
+                              setAggregatedSigHex('');
+                              setAggVerifyResult({ tested: false });
+                            }}
+                          />
+                          <Upload className="w-3 h-3" />
+                          <span>ファイル署名</span>
+                        </label>
+                      </div>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono text-slate-400">
                       <div className="truncate">PK: {s.publicKeyHex}</div>

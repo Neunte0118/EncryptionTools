@@ -15,8 +15,11 @@ import {
   FolderPlus,
   Eye,
   EyeOff,
+  Upload,
+  Download,
 } from 'lucide-react';
 import { FeatureLibraryBadge } from './FeatureLibraryBadge';
+import { FileLoaderButton } from './FileLoaderButton';
 
 type KdfAlgorithm = 'argon2id' | 'argon2i' | 'argon2d' | 'scrypt' | 'pbkdf2-sha256' | 'pbkdf2-sha512';
 
@@ -61,11 +64,45 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
+type KdfInputMode = 'password' | 'file' | 'both';
+
+interface LoadedKeyFile {
+  name: string;
+  size: number;
+  bytes: Uint8Array;
+}
+
+function buildKdfInputBytes(
+  password: string,
+  keyFile: LoadedKeyFile | null,
+  mode: KdfInputMode
+): Uint8Array {
+  if (mode === 'password') {
+    if (!password) throw new Error('パスワードまたは入力鍵素材を入力してください');
+    return new TextEncoder().encode(password);
+  }
+  if (mode === 'file') {
+    if (!keyFile) throw new Error('キーファイル / 入力ファイルを選択してください');
+    return keyFile.bytes;
+  }
+  if (!password || !keyFile) {
+    throw new Error('パスワードとキーファイルの両方を指定してください');
+  }
+  const pwBytes = new TextEncoder().encode(password);
+  const combined = new Uint8Array(pwBytes.length + 1 + keyFile.bytes.length);
+  combined.set(pwBytes, 0);
+  combined[pwBytes.length] = 0x00;
+  combined.set(keyFile.bytes, pwBytes.length + 1);
+  return combined;
+}
+
 export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
   const [activeTab, setActiveTab] = useState<'derive' | 'verify'>('derive');
   const [algo, setAlgo] = useState<KdfAlgorithm>('argon2id');
 
+  const [inputMode, setInputMode] = useState<KdfInputMode>('password');
   const [password, setPassword] = useState('');
+  const [keyFile, setKeyFile] = useState<LoadedKeyFile | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [saltFormat, setSaltFormat] = useState<'hex' | 'utf8'>('hex');
   const [saltInput, setSaltInput] = useState(() => {
@@ -99,6 +136,7 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
     hex: string;
     base64: string;
     phc?: string;
+    rawBytes: Uint8Array;
     elapsedMs: number;
     dkLen: number;
   } | null>(null);
@@ -108,7 +146,9 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
 
   // Verification state
   const [verifyPhcInput, setVerifyPhcInput] = useState('');
+  const [verifyInputMode, setVerifyInputMode] = useState<KdfInputMode>('password');
   const [verifyPassword, setVerifyPassword] = useState('');
+  const [verifyKeyFile, setVerifyKeyFile] = useState<LoadedKeyFile | null>(null);
   const [showVerifyPw, setShowVerifyPw] = useState(false);
   const [verifyResult, setVerifyResult] = useState<{
     checked: boolean;
@@ -131,8 +171,12 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
   const handleDerive = async () => {
     setError('');
     setVaultSavedNotice(false);
-    if (!password) {
-      setError('パスワードまたは入力鍵素材を入力してください');
+
+    let inputBytes: Uint8Array;
+    try {
+      inputBytes = buildKdfInputBytes(password, keyFile, inputMode);
+    } catch (err: any) {
+      setError(err.message);
       return;
     }
 
@@ -163,7 +207,7 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
             ? argon2iAsync
             : argon2dAsync;
 
-        derived = await fn(password, saltBytes, {
+        derived = await fn(inputBytes, saltBytes, {
           m: memoryKiB,
           t: iterations,
           p: parallelism,
@@ -181,7 +225,7 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
         }
       } else if (algo === 'scrypt') {
         const N = 2 ** scryptLogN;
-        derived = await scryptAsync(password, saltBytes, {
+        derived = await scryptAsync(inputBytes, saltBytes, {
           N,
           r: scryptR,
           p: scryptP,
@@ -191,9 +235,11 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
         });
       } else {
         const hashName = algo === 'pbkdf2-sha512' ? 'SHA-512' : 'SHA-256';
+        const inputCopy = new ArrayBuffer(inputBytes.byteLength);
+        new Uint8Array(inputCopy).set(inputBytes);
         const baseKey = await window.crypto.subtle.importKey(
           'raw',
-          new TextEncoder().encode(password),
+          inputCopy,
           'PBKDF2',
           false,
           ['deriveBits']
@@ -221,6 +267,7 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
         hex: bufferToHex(outBuf),
         base64: bufferToBase64(outBuf),
         phc,
+        rawBytes: new Uint8Array(outBuf),
         elapsedMs: Math.round(performance.now() - start),
         dkLen,
       });
@@ -253,8 +300,16 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
   const handleVerifyPhc = async () => {
     setError('');
     setVerifyResult({ checked: false });
-    if (!verifyPhcInput.trim() || !verifyPassword) {
-      setVerifyResult({ checked: true, match: false, message: 'PHC 文字列とパスワードの両方を入力してください' });
+    if (!verifyPhcInput.trim()) {
+      setVerifyResult({ checked: true, match: false, message: 'PHC 文字列を入力してください' });
+      return;
+    }
+
+    let inputBytes: Uint8Array;
+    try {
+      inputBytes = buildKdfInputBytes(verifyPassword, verifyKeyFile, verifyInputMode);
+    } catch (err: any) {
+      setVerifyResult({ checked: true, match: false, message: err.message });
       return;
     }
 
@@ -293,7 +348,7 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
           ? argon2iAsync
           : argon2dAsync;
 
-      const computed = await fn(verifyPassword, saltBytes, {
+      const computed = await fn(inputBytes, saltBytes, {
         m,
         t,
         p,
@@ -308,8 +363,8 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
         checked: true,
         match: isMatch,
         message: isMatch
-          ? `検証成功: パスワードは ${alg} (m=${m}, t=${t}, p=${p}) ハッシュと一致しました。`
-          : '検証失敗: パスワードが一致しません。',
+          ? `検証成功: 入力素材は ${alg} (m=${m}, t=${t}, p=${p}) ハッシュと一致しました。`
+          : '検証失敗: 入力素材が一致しません。',
       });
     } catch (err: any) {
       setVerifyResult({
@@ -320,6 +375,21 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
     } finally {
       setIsRunning(false);
     }
+  };
+
+  const handleDownloadBinaryKey = () => {
+    if (!result) return;
+    const copy = new Uint8Array(result.rawBytes.length);
+    copy.set(result.rawBytes);
+    const blob = new Blob([copy], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kdf_${algo}_${result.dkLen * 8}bit.key`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleCopy = (val: string, id: string) => {
@@ -402,27 +472,76 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
             </div>
           )}
 
-          {/* Password & Salt */}
+          {/* Password / Keyfile & Salt */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-slate-300 font-medium">パスワード / 入力鍵素材</label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="text-slate-400 hover:text-slate-200 flex items-center gap-1"
-                >
-                  {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  <span>{showPassword ? '隠す' : '表示'}</span>
-                </button>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-slate-300 font-medium">入力鍵素材</label>
+                <div className="flex rounded bg-slate-950 p-0.5 border border-slate-800 text-[11px]">
+                  {(
+                    [
+                      { id: 'password', label: 'パスワード' },
+                      { id: 'file', label: 'ファイル' },
+                      { id: 'both', label: '両方' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setInputMode(m.id)}
+                      className={`px-2 py-0.5 rounded transition-colors ${
+                        inputMode === m.id ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="パスワードを入力"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
-              />
+
+              {(inputMode === 'password' || inputMode === 'both') && (
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="パスワードを入力"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 pr-14 text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-200 flex items-center gap-1"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              )}
+
+              {(inputMode === 'file' || inputMode === 'both') && (
+                <label className="flex items-center justify-between gap-2 px-3 py-2 border border-dashed border-slate-700 hover:border-indigo-500/60 bg-slate-950 rounded-lg cursor-pointer">
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const buf = await f.arrayBuffer();
+                      setKeyFile({ name: f.name, size: f.size, bytes: new Uint8Array(buf) });
+                    }}
+                  />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Upload className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    {keyFile ? (
+                      <span className="font-mono text-indigo-300 truncate">
+                        {keyFile.name} ({keyFile.size.toLocaleString()} B)
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">キーファイル / 任意ファイルを選択</span>
+                    )}
+                  </div>
+                </label>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -658,16 +777,26 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
                   <ShieldCheck className="w-4 h-4" />
                   導出完了 ({result.elapsedMs} ms · {result.dkLen * 8} bit)
                 </span>
-                {vault && onVaultChange && (
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleSaveToVault}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition-colors"
+                    onClick={handleDownloadBinaryKey}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
                   >
-                    <FolderPlus className="w-3.5 h-3.5" />
-                    <span>{vaultSavedNotice ? '保管庫へ保存済み' : '鍵保管庫に保存'}</span>
+                    <Download className="w-3.5 h-3.5" />
+                    <span>鍵ファイル保存</span>
                   </button>
-                )}
+                  {vault && onVaultChange && (
+                    <button
+                      type="button"
+                      onClick={handleSaveToVault}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition-colors"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" />
+                      <span>{vaultSavedNotice ? '保管庫へ保存済み' : '鍵保管庫に保存'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {result.phc && (
@@ -730,7 +859,14 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
           <h3 className="text-sm font-semibold text-slate-100">PHC ハッシュ文字列のパスワード照合</h3>
 
           <div>
-            <label className="block text-slate-400 mb-1">PHC 文字列 ($argon2id$v=19$...)</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-slate-400">PHC 文字列 ($argon2id$v=19$...)</label>
+              <FileLoaderButton
+                mode="text"
+                label="ファイルから読込"
+                onFileLoaded={(content) => setVerifyPhcInput(content.trim())}
+              />
+            </div>
             <textarea
               rows={3}
               value={verifyPhcInput}
@@ -740,25 +876,75 @@ export const Argon2KdfTool: React.FC<Props> = ({ vault, onVaultChange }) => {
             />
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-slate-400">照合するパスワード</label>
-              <button
-                type="button"
-                onClick={() => setShowVerifyPw(!showVerifyPw)}
-                className="text-slate-400 hover:text-slate-200 flex items-center gap-1"
-              >
-                {showVerifyPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                <span>{showVerifyPw ? '隠す' : '表示'}</span>
-              </button>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-slate-400">照合する鍵素材</label>
+              <div className="flex items-center gap-2">
+                <div className="flex rounded bg-slate-950 p-0.5 border border-slate-800 text-[11px]">
+                  {(
+                    [
+                      { id: 'password', label: 'パスワード' },
+                      { id: 'file', label: 'ファイル' },
+                      { id: 'both', label: '両方' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setVerifyInputMode(m.id)}
+                      className={`px-2 py-0.5 rounded transition-colors ${
+                        verifyInputMode === m.id ? 'bg-indigo-600 text-white font-medium' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                {(verifyInputMode === 'password' || verifyInputMode === 'both') && (
+                  <button
+                    type="button"
+                    onClick={() => setShowVerifyPw(!showVerifyPw)}
+                    className="text-slate-400 hover:text-slate-200 flex items-center gap-1"
+                  >
+                    {showVerifyPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <span>{showVerifyPw ? '隠す' : '表示'}</span>
+                  </button>
+                )}
+              </div>
             </div>
-            <input
-              type={showVerifyPw ? 'text' : 'password'}
-              value={verifyPassword}
-              onChange={(e) => setVerifyPassword(e.target.value)}
-              placeholder="パスワードを入力"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
-            />
+
+            {(verifyInputMode === 'password' || verifyInputMode === 'both') && (
+              <input
+                type={showVerifyPw ? 'text' : 'password'}
+                value={verifyPassword}
+                onChange={(e) => setVerifyPassword(e.target.value)}
+                placeholder="パスワードを入力"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
+              />
+            )}
+
+            {(verifyInputMode === 'file' || verifyInputMode === 'both') && (
+              <label className="flex items-center gap-2 px-3 py-2 border border-dashed border-slate-700 hover:border-indigo-500/60 bg-slate-950 rounded-lg cursor-pointer">
+                <input
+                  type="file"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const buf = await f.arrayBuffer();
+                    setVerifyKeyFile({ name: f.name, size: f.size, bytes: new Uint8Array(buf) });
+                  }}
+                />
+                <Upload className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                {verifyKeyFile ? (
+                  <span className="font-mono text-indigo-300 truncate">
+                    {verifyKeyFile.name} ({verifyKeyFile.size.toLocaleString()} B)
+                  </span>
+                ) : (
+                  <span className="text-slate-400">照合するキーファイルを選択</span>
+                )}
+              </label>
+            )}
           </div>
 
           <button
